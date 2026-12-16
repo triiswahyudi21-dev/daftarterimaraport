@@ -20,15 +20,15 @@
             background-color: #f1f5f9;
         }
 
-        /* Gaya Khusus Dokumen Resmi */
+        /* Gaya Khusus Dokumen Resmi (Ukuran Kertas A4: 210mm x 297mm) */
         .dokumen-kertas {
             font-family: "Times New Roman", Times, serif;
             background-color: #ffffff;
             color: #000000;
             box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
             width: 100%;
-            max-width: 215mm;
-            min-height: 330mm;
+            max-width: 210mm;
+            min-height: 297mm;
             padding: 12mm 14mm;
             margin: 0 auto;
             box-sizing: border-box;
@@ -98,11 +98,12 @@
             line-height: 1.25;
         }
 
-        /* Mode Export PDF (html2pdf) */
+        /* Mode Export PDF (html2pdf - Ukuran A4) */
         .dokumen-kertas.pdf-export-mode {
-            width: 200mm !important;
-            max-width: 200mm !important;
-            padding: 8mm 8mm !important;
+            width: 192mm !important;
+            max-width: 192mm !important;
+            min-height: auto !important;
+            padding: 4mm 4mm !important;
             box-shadow: none !important;
             margin: 0 !important;
         }
@@ -112,16 +113,26 @@
         .dokumen-kertas.pdf-export-mode .print-text-only {
             display: block !important;
         }
+        .dokumen-kertas.pdf-export-mode .tabel-raport {
+            width: 100% !important;
+            table-layout: fixed !important;
+            border: 1.5px solid #000000 !important;
+        }
         .dokumen-kertas.pdf-export-mode .tabel-raport th,
         .dokumen-kertas.pdf-export-mode .tabel-raport td {
             border: 1px solid #000000 !important;
-            padding: 5px 6px !important;
+            padding: 4px 5px !important;
+            font-size: 10pt !important;
+        }
+        .dokumen-kertas.pdf-export-mode tr {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
         }
 
-        /* Aturan Cetak Browser (@media print) */
+        /* Aturan Cetak Browser (@media print - Ukuran Kertas A4) */
         @media print {
             @page {
-                size: 215mm 330mm;
+                size: A4 portrait;
                 margin: 8mm 10mm;
             }
             body {
@@ -198,10 +209,6 @@
 
             <!-- Tombol Aksi Utama -->
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="salinTautanSiapCetak()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm" title="Salin tautan langsung untuk kelas aktif agar perangkat lain tinggal cetak">
-                    <i class="fas fa-share-alt"></i>
-                    <span>Bagikan Siap Cetak</span>
-                </button>
                 <button type="button" onclick="bukaModalWali('excel')" class="bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
                     <i class="fas fa-chalkboard-teacher"></i>
                     <span>Import Wali Kelas</span>
@@ -922,23 +929,20 @@
             }
         }
 
-        // Salin tautan siap cetak lengkap dengan parameter kelas aktif (?kelas=8D)
-        function salinTautanSiapCetak() {
-            const url = new URL(window.location.href);
-            url.searchParams.set('kelas', kelasAktif);
-            const teksUrl = url.toString();
-
-            const tempInput = document.createElement('input');
-            tempInput.value = teksUrl;
-            document.body.appendChild(tempInput);
-            tempInput.select();
-            document.execCommand('copy');
-            document.body.removeChild(tempInput);
-
-            tampilkanToast(`Tautan Kelas ${kelasAktif} disalin! Orang lain tinggal buka & cetak.`);
+        // Menampilkan notifikasi toast singkat
+        let timerToast = null;
+        function tampilkanToast(pesan) {
+            const toast = document.getElementById('toast-notif');
+            const teks = document.getElementById('toast-pesan');
+            if (!toast || !teks) return;
+            teks.textContent = pesan;
+            toast.classList.remove('hidden');
+            clearTimeout(timerToast);
+            timerToast = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3200);
         }
 
-        // Menampilkan notifikasi toast singkat
         // Upload & pratinjau Logo Pemkab / Logo Sekolah (dikompresi ringan agar muat disimpan online)
         function uploadLogo(event, targetImgId) {
             const file = event.target.files[0];
@@ -1024,67 +1028,6 @@
             document.getElementById('doc-kepsek-nip').textContent = kepsekNip || '................................................';
 
             if (simpanCloud) triggerSimpanCloud();
-        }
-
-        // Upload & pratinjau Logo Pemkab / Logo Sekolah
-        function uploadLogo(event, targetImgId) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const img = document.getElementById(targetImgId);
-                if (img) {
-                    img.src = e.target.result;
-                    tampilkanToast('Logo berhasil diperbarui');
-                }
-            };
-            reader.readAsDataURL(file);
-        }
-
-        // Memperbarui teks pratinjau kop surat, identitas, dan pengesahan
-        function updateDokumen() {
-            document.getElementById('doc-pemkab').textContent = document.getElementById('input-pemkab').value || 'PEMERINTAH KABUPATEN SITUBONDO';
-            document.getElementById('doc-sekolah').textContent = document.getElementById('input-sekolah').value || 'SMP NEGERI 3 BESUKI';
-            document.getElementById('doc-alamat').textContent = document.getElementById('input-alamat').value || '';
-            document.getElementById('doc-laman').textContent = document.getElementById('input-laman').value || '';
-            document.getElementById('doc-email').textContent = document.getElementById('input-email').value || '';
-
-            document.getElementById('doc-kelas').textContent = kelasAktif;
-            document.getElementById('doc-kelas-ttd').textContent = kelasAktif;
-            document.getElementById('doc-semester').textContent = document.getElementById('input-semester').value || 'Ganjil';
-            document.getElementById('doc-tahun-pelajaran').textContent = document.getElementById('input-tahun-pelajaran').value || '2026/2027';
-
-            const waliNama = (dataPerKelas[kelasAktif].waliNama || '').trim();
-            const waliNip = (dataPerKelas[kelasAktif].waliNip || '').trim();
-            document.getElementById('input-wali-nama').value = waliNama;
-            document.getElementById('input-wali-nip').value = waliNip;
-
-            const labelWaliKelas = document.getElementById('label-wali-kelas-aktif');
-            const badgeStatusWali = document.getElementById('badge-status-wali');
-            const previewPanelNama = document.getElementById('preview-panel-wali-nama');
-            const previewPanelNip = document.getElementById('preview-panel-wali-nip');
-
-            if (labelWaliKelas) labelWaliKelas.textContent = kelasAktif;
-            if (previewPanelNama) previewPanelNama.textContent = waliNama || 'Belum diimpor / ditempel';
-            if (previewPanelNip) previewPanelNip.textContent = waliNip || '-';
-            if (badgeStatusWali) {
-                badgeStatusWali.textContent = waliNama ? 'Terisi' : 'Belum Diisi';
-                badgeStatusWali.className = waliNama
-                    ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800'
-                    : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
-            }
-
-            document.getElementById('doc-wali-nama').textContent = waliNama || '....................................................................';
-            document.getElementById('doc-wali-nama-ttd').textContent = waliNama || '........................................................';
-            document.getElementById('doc-wali-nip-ttd').textContent = waliNip || '................................................';
-
-            const tempatTgl = document.getElementById('input-tempat-tanggal').value.trim();
-            document.getElementById('doc-tempat-tanggal').textContent = tempatTgl || 'Besuki, ..............................';
-
-            const kepsekNama = document.getElementById('input-kepsek-nama').value.trim();
-            const kepsekNip = document.getElementById('input-kepsek-nip').value.trim();
-            document.getElementById('doc-kepsek-nama').textContent = kepsekNama || '........................................................';
-            document.getElementById('doc-kepsek-nip').textContent = kepsekNip || '................................................';
         }
 
         // Simpan nama & NIP wali kelas per kelas
@@ -1873,39 +1816,42 @@
             };
         }
 
-        // Unduh Langsung sebagai File PDF (F4 / Folio)
+        // Unduh Langsung sebagai File PDF (Ukuran Kertas A4)
         async function unduhPDF() {
             const elemenDokumen = document.querySelector('.dokumen-kertas');
             const namaFile = `Tanda_Terima_Raport_Kelas_${kelasAktif}_SMPN3_Besuki.pdf`;
 
-            tampilkanToast(`Membuat file PDF Kelas ${kelasAktif}...`);
+            tampilkanToast(`Membuat file PDF A4 Kelas ${kelasAktif}...`);
 
             let pulihkanLogo = () => {};
             try {
                 elemenDokumen.classList.add('pdf-export-mode');
                 pulihkanLogo = kunciRasioLogoUntukPDF();
-                await new Promise(resolve => setTimeout(resolve, 150));
+                await new Promise(resolve => setTimeout(resolve, 200));
 
                 const opsiPdf = {
-                    margin: [8, 6, 8, 6],
+                    margin: [8, 9, 8, 9],
                     filename: namaFile,
                     image: { type: 'jpeg', quality: 0.98 },
                     html2canvas: {
                         scale: 2,
                         useCORS: true,
+                        allowTaint: true,
                         letterRendering: true,
-                        scrollY: 0
+                        scrollX: 0,
+                        scrollY: 0,
+                        windowWidth: 900
                     },
                     jsPDF: {
                         unit: 'mm',
-                        format: [215, 330],
+                        format: 'a4',
                         orientation: 'portrait'
                     },
-                    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+                    pagebreak: { mode: ['css', 'legacy'] }
                 };
 
                 await html2pdf().set(opsiPdf).from(elemenDokumen).save();
-                tampilkanToast(`File ${namaFile} berhasil diunduh!`);
+                tampilkanToast(`File ${namaFile} (A4) berhasil diunduh!`);
             } catch (err) {
                 console.error('Gagal membuat PDF:', err);
                 tampilkanToast('Mengalihkan ke jendela cetak...');
@@ -1949,7 +1895,7 @@
                         <title>${judulFile}</title>
                         <script src="https://cdn.tailwindcss.com"><\/script>
                         <style>
-                            @page { size: 215mm 330mm; margin: 8mm 10mm; }
+                            @page { size: A4 portrait; margin: 8mm 10mm; }
                             body {
                                 font-family: "Times New Roman", Times, serif;
                                 background: #ffffff;
