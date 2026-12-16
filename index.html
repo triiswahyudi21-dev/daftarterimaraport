@@ -213,6 +213,10 @@
                     <i class="fas fa-cloud-upload-alt"></i>
                     <span>Simpan Online</span>
                 </button>
+                <button type="button" onclick="bukaModalCloud()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm" title="Atur Koneksi Cloud / Ekspor HTML Siap Vercel">
+                    <i class="fas fa-server"></i>
+                    <span>Deploy / Cloud</span>
+                </button>
                 <button type="button" onclick="bukaModalWali('excel')" class="bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
                     <i class="fas fa-chalkboard-teacher"></i>
                     <span>Import Wali Kelas</span>
@@ -760,14 +764,102 @@
         <span id="toast-pesan">Berhasil disimpan</span>
     </div>
 
+    <!-- MODAL PENGATURAN CLOUD & DEPLOY VERCEL -->
+    <div id="modal-cloud" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-xl w-full overflow-hidden border border-slate-200">
+            <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 class="font-bold text-sm flex items-center gap-2">
+                    <i class="fas fa-cloud text-amber-400"></i>
+                    <span>Sinkronisasi Cloud & Unggah ke Vercel</span>
+                </h3>
+                <button type="button" onclick="tutupModalCloud()" class="text-slate-300 hover:text-white text-lg">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 text-xs">
+                <!-- Opsi 1: Unduh HTML Terisi Lengkap Siap Unggah ke Vercel -->
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 space-y-2">
+                    <p class="font-bold text-emerald-950 text-sm flex items-center gap-1.5">
+                        <i class="fas fa-rocket text-emerald-600"></i>
+                        <span>Cara Paling Praktis untuk Vercel (Tanpa Server):</span>
+                    </p>
+                    <p class="text-emerald-900 leading-relaxed">
+                        Klik tombol di bawah untuk mengunduh file <strong><code>index.html</code></strong> yang sudah memuat seluruh isian Anda (Kop Surat, Logo, Wali Kelas, dan Daftar Siswa semua kelas). Unggah file tersebut ke Vercel, maka siapa pun yang membukanya dari perangkat lain langsung melihat data terisi lengkap dan tinggal cetak!
+                    </p>
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button type="button" onclick="unduhHtmlSiapVercel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-xs">
+                            <i class="fas fa-download"></i>
+                            <span>Unduh index.html Siap Vercel</span>
+                        </button>
+                        <button type="button" onclick="unduhCadanganJson()" class="bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5">
+                            <i class="fas fa-file-code"></i>
+                            <span>Backup Data (.json)</span>
+                        </button>
+                        <label class="cursor-pointer bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5">
+                            <i class="fas fa-folder-open"></i>
+                            <span>Muat (.json)</span>
+                            <input type="file" accept=".json" onchange="muatCadanganJson(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Opsi 2: Konfigurasi Cloud Real-Time (Opsional) -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+                    <p class="font-bold text-slate-800 flex items-center gap-1.5">
+                        <i class="fas fa-database text-blue-600"></i>
+                        <span>Konfigurasi Cloud Real-Time (Opsional untuk Hosting Mandiri):</span>
+                    </p>
+                    <p class="text-slate-600">
+                        Jika ingin mengedit data secara langsung di Vercel dan otomatis sinkron antar perangkat, tempel objek JSON <code>firebaseConfig</code> Anda di bawah ini:
+                    </p>
+                    <textarea id="input-firebase-config-manual" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}' class="w-full border border-slate-300 rounded-lg p-2.5 font-mono text-[11px] focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" onclick="tutupModalCloud()" class="px-3.5 py-1.5 rounded-lg font-semibold text-slate-600 hover:bg-slate-200">Tutup</button>
+                        <button type="button" onclick="simpanKonfigurasiCloudManual()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-3.5 py-1.5 rounded-lg">
+                            <i class="fas fa-plug mr-1"></i> Hubungkan Cloud
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script id="embedded-app-data" type="application/json">null</script>
+
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // Konfigurasi Cloud Storage agar data tersinkronisasi lintas perangkat saat diunggah ke Vercel / web
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyDh9vR3Yd_zHcr-_lYSn6ZH-anJ0mCgfH4",
+            authDomain: "daftarterimaraport.firebaseapp.com",
+            projectId: "daftarterimaraport",
+            storageBucket: "daftarterimaraport.firebasestorage.app",
+            messagingSenderId: "126595606236",
+            appId: "1:126595606236:web:f0cb022a41b5960f937619",
+            measurementId: "G-PDNYRJNZPY"
+        };
+
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'smpn3-besuki-raport';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        let customFirebaseConfig = null;
+
+        function ambilFirebaseConfig() {
+            if (customFirebaseConfig) return customFirebaseConfig;
+            if (window.__CUSTOM_FIREBASE_CONFIG__) {
+                return window.__CUSTOM_FIREBASE_CONFIG__;
+            }
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                try {
+                    return typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+                } catch (e) {
+                    console.error('Format __firebase_config tidak valid:', e);
+                }
+            }
+            return DEFAULT_FIREBASE_CONFIG;
+        }
 
         let db = null;
         let auth = null;
@@ -784,7 +876,7 @@
             el.innerHTML = `<i class="fas ${ikon}"></i> ${teks}`;
         }
 
-        function kumpulkanPayloadCloud() {
+        window.kumpulkanPayloadCloud = function() {
             return {
                 kop: {
                     pemkab: document.getElementById('input-pemkab').value,
@@ -807,7 +899,7 @@
                 dataPerKelasJson: JSON.stringify(window.getDataPerKelas ? window.getDataPerKelas() : {}),
                 updatedAt: Date.now()
             };
-        }
+        };
 
         async function eksekusiSimpanKeCloud(tampilkanNotif = false) {
             if (!db || !currentUser) {
@@ -817,7 +909,7 @@
             setStatusCloud('Menyimpan ke Server...', 'text-amber-300', 'fa-sync fa-spin');
             try {
                 const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'raport_terpadu', 'master_data');
-                await setDoc(docRef, kumpulkanPayloadCloud(), { merge: true });
+                await setDoc(docRef, window.kumpulkanPayloadCloud(), { merge: true });
                 adaPerubahanTertunda = false;
                 setStatusCloud('Tersimpan Online (Semua Perangkat)', 'text-emerald-300', 'fa-check-circle');
                 if (tampilkanNotif && typeof window.tampilkanToast === 'function') {
@@ -836,7 +928,11 @@
             if (sedangMenerimaDariCloud) return;
             adaPerubahanTertunda = true;
             if (!db || !currentUser) {
-                setStatusCloud('Menunggu Koneksi...', 'text-amber-300', 'fa-clock');
+                if (!ambilFirebaseConfig()) {
+                    setStatusCloud('Mode Offline (Klik Deploy / Cloud)', 'text-sky-300', 'fa-laptop');
+                } else {
+                    setStatusCloud('Menunggu Koneksi...', 'text-amber-300', 'fa-clock');
+                }
                 return;
             }
             setStatusCloud('Menyimpan...', 'text-amber-300', 'fa-sync fa-spin');
@@ -849,13 +945,23 @@
         // Tombol simpan manual instan untuk memastikan data terkunci sebelum ditutup / dibuka di perangkat lain
         window.simpanPermanenSekarang = async function() {
             clearTimeout(timerSimpanCloud);
+            const cfg = ambilFirebaseConfig();
+            if (!cfg) {
+                if (typeof window.bukaModalCloud === 'function') {
+                    window.bukaModalCloud();
+                }
+                if (typeof window.tampilkanToast === 'function') {
+                    window.tampilkanToast('Gunakan "Unduh index.html Siap Vercel" atau isi konfigurasi cloud Anda.');
+                }
+                return;
+            }
             if (!db || !currentUser) {
                 await initCloudSync();
             }
             await eksekusiSimpanKeCloud(true);
         };
 
-        function terapkanDataDariSnapshot(data) {
+        window.terapkanDataDariSnapshot = function(data) {
             if (!data) return;
             sedangMenerimaDariCloud = true;
             try {
@@ -883,16 +989,29 @@
             } finally {
                 sedangMenerimaDariCloud = false;
             }
-        }
+        };
+
+        window.setCustomFirebaseConfig = async function(cfgObj) {
+            customFirebaseConfig = cfgObj;
+            db = null;
+            auth = null;
+            currentUser = null;
+            sudahMuatAwalDariCloud = false;
+            await initCloudSync();
+            if (db && currentUser) {
+                await eksekusiSimpanKeCloud(true);
+            }
+        };
 
         async function initCloudSync() {
-            if (!firebaseConfig) {
-                setStatusCloud('Konfigurasi Cloud Tidak Ditemukan', 'text-rose-300', 'fa-exclamation-triangle');
+            const cfg = ambilFirebaseConfig();
+            if (!cfg) {
+                setStatusCloud('Siap Ekspor Vercel / Mode Lokal', 'text-sky-300', 'fa-check-circle');
                 return;
             }
             try {
                 if (!db) {
-                    const app = initializeApp(firebaseConfig);
+                    const app = initializeApp(cfg);
                     auth = getAuth(app);
                     db = getFirestore(app);
                 }
@@ -927,7 +1046,7 @@
                         return;
                     }
                     sudahMuatAwalDariCloud = true;
-                    terapkanDataDariSnapshot(snapshot.data());
+                    window.terapkanDataDariSnapshot(snapshot.data());
                     setStatusCloud('Data Tersinkron (Semua Perangkat)', 'text-emerald-300', 'fa-check-circle');
                 }, (error) => {
                     console.error('Error listener cloud:', error);
@@ -947,6 +1066,18 @@
         });
 
         window.addEventListener('DOMContentLoaded', () => {
+            // Muat data yang disematkan di dalam file HTML (jika berasal dari Unduh index.html Siap Vercel)
+            try {
+                const embeddedEl = document.getElementById('embedded-app-data');
+                if (embeddedEl && embeddedEl.textContent && embeddedEl.textContent.trim() !== 'null') {
+                    const parsed = JSON.parse(embeddedEl.textContent);
+                    if (parsed) {
+                        window.terapkanDataDariSnapshot(parsed);
+                    }
+                }
+            } catch (e) {
+                console.error('Gagal membaca data tertanam:', e);
+            }
             initCloudSync();
         });
     </script>
@@ -2156,6 +2287,108 @@
             renderTombolKelas();
             renderTabelSiswa(false);
         });
+
+        // Modal Pengaturan Cloud & Deploy Vercel
+        function bukaModalCloud() {
+            document.getElementById('modal-cloud').classList.remove('hidden');
+        }
+
+        function tutupModalCloud() {
+            document.getElementById('modal-cloud').classList.add('hidden');
+        }
+
+        // Unduh file index.html lengkap dengan seluruh data yang sudah terisi (siap langsung diunggah ke Vercel)
+        function unduhHtmlSiapVercel() {
+            if (typeof window.kumpulkanPayloadCloud !== 'function') return;
+            const payload = window.kumpulkanPayloadCloud();
+            const jsonAman = JSON.stringify(payload).replace(/<\/script/gi, '<\\/script');
+
+            const docClone = document.documentElement.cloneNode(true);
+            // Pastikan modal tertutup pada hasil ekspor
+            ['modal-cloud', 'modal-wali', 'modal-import', 'modal-konfirmasi', 'toast-notif'].forEach(id => {
+                const el = docClone.querySelector(`#${id}`);
+                if (el) el.classList.add('hidden');
+            });
+
+            const embeddedScript = docClone.querySelector('#embedded-app-data');
+            if (embeddedScript) {
+                embeddedScript.textContent = jsonAman;
+            }
+
+            const htmlLengkap = '<!DOCTYPE html>\n' + docClone.outerHTML;
+            const blob = new Blob([htmlLengkap], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            tutupModalCloud();
+            tampilkanToast('File index.html siap unggah Vercel berhasil diunduh!');
+        }
+
+        // Unduh cadangan data dalam format JSON
+        function unduhCadanganJson() {
+            if (typeof window.kumpulkanPayloadCloud !== 'function') return;
+            const payload = window.kumpulkanPayloadCloud();
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'Data_Raport_SMPN3_Besuki.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            tampilkanToast('File cadangan Data_Raport_SMPN3_Besuki.json diunduh');
+        }
+
+        // Muat cadangan data dari file JSON
+        function muatCadanganJson(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (typeof window.terapkanDataDariSnapshot === 'function') {
+                        window.terapkanDataDariSnapshot(data);
+                        tutupModalCloud();
+                        tampilkanToast('Seluruh data berhasil dimuat dari file JSON');
+                    }
+                } catch (err) {
+                    tampilkanToast('File JSON tidak valid');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // Hubungkan konfigurasi Firebase/Cloud manual untuk hosting mandiri
+        async function simpanKonfigurasiCloudManual() {
+            const teks = document.getElementById('input-firebase-config-manual').value.trim();
+            if (!teks) {
+                tampilkanToast('Silakan tempel konfigurasi JSON terlebih dahulu');
+                return;
+            }
+            try {
+                const bersih = teks.replace(/^const\s+\w+\s*=\s*/, '').replace(/;$/, '');
+                const cfg = JSON.parse(bersih);
+                if (!cfg.apiKey || !cfg.projectId) {
+                    tampilkanToast('Pastikan objek konfigurasi memiliki apiKey dan projectId');
+                    return;
+                }
+                if (typeof window.setCustomFirebaseConfig === 'function') {
+                    await window.setCustomFirebaseConfig(cfg);
+                    tutupModalCloud();
+                }
+            } catch (err) {
+                tampilkanToast('Format JSON tidak valid. Pastikan tanda kutip kunci menggunakan tanda kutip ganda (").');
+            }
+        }
     </script>
 </body>
 </html>
