@@ -209,6 +209,10 @@
 
             <!-- Tombol Aksi Utama -->
             <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-simpan-cloud" onclick="simpanPermanenSekarang()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs sm:text-sm font-bold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    <span>Simpan Online</span>
+                </button>
                 <button type="button" onclick="bukaModalWali('excel')" class="bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
                     <i class="fas fa-chalkboard-teacher"></i>
                     <span>Import Wali Kelas</span>
@@ -769,70 +773,138 @@
         let auth = null;
         let currentUser = null;
         let sedangMenerimaDariCloud = false;
+        let sudahMuatAwalDariCloud = false;
+        let adaPerubahanTertunda = false;
         let timerSimpanCloud = null;
 
-        function setStatusCloud(teks, warnaClass = 'text-emerald-300', ikon = 'fa-cloud-check') {
+        function setStatusCloud(teks, warnaClass = 'text-emerald-300', ikon = 'fa-cloud') {
             const el = document.getElementById('status-cloud');
             if (!el) return;
             el.className = `inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 ${warnaClass} text-[10px] font-semibold`;
             el.innerHTML = `<i class="fas ${ikon}"></i> ${teks}`;
         }
 
+        function kumpulkanPayloadCloud() {
+            return {
+                kop: {
+                    pemkab: document.getElementById('input-pemkab').value,
+                    sekolah: document.getElementById('input-sekolah').value,
+                    alamat: document.getElementById('input-alamat').value,
+                    laman: document.getElementById('input-laman').value,
+                    email: document.getElementById('input-email').value,
+                    logoPemkab: document.getElementById('img-logo-pemkab').src,
+                    logoSekolah: document.getElementById('img-logo-sekolah').src
+                },
+                identitasUmum: {
+                    semester: document.getElementById('input-semester').value,
+                    tahunPelajaran: document.getElementById('input-tahun-pelajaran').value,
+                    tempatTanggal: document.getElementById('input-tempat-tanggal').value,
+                    tglTerimaMassal: document.getElementById('input-tgl-terima-massal').value,
+                    autoTglTerima: document.getElementById('check-auto-tgl-terima').checked,
+                    kepsekNama: document.getElementById('input-kepsek-nama').value,
+                    kepsekNip: document.getElementById('input-kepsek-nip').value
+                },
+                dataPerKelasJson: JSON.stringify(window.getDataPerKelas ? window.getDataPerKelas() : {}),
+                updatedAt: Date.now()
+            };
+        }
+
+        async function eksekusiSimpanKeCloud(tampilkanNotif = false) {
+            if (!db || !currentUser) {
+                adaPerubahanTertunda = true;
+                return false;
+            }
+            setStatusCloud('Menyimpan ke Server...', 'text-amber-300', 'fa-sync fa-spin');
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'raport_terpadu', 'master_data');
+                await setDoc(docRef, kumpulkanPayloadCloud(), { merge: true });
+                adaPerubahanTertunda = false;
+                setStatusCloud('Tersimpan Online (Semua Perangkat)', 'text-emerald-300', 'fa-check-circle');
+                if (tampilkanNotif && typeof window.tampilkanToast === 'function') {
+                    window.tampilkanToast('Seluruh data berhasil disimpan permanen & siap dibuka di perangkat lain!');
+                }
+                return true;
+            } catch (err) {
+                console.error('Gagal menyimpan ke cloud:', err);
+                setStatusCloud('Gagal Sinkron', 'text-rose-300', 'fa-exclamation-circle');
+                return false;
+            }
+        }
+
         // Jadwalkan penyimpanan otomatis ke cloud setiap kali ada perubahan data
         window.jadwalkanSimpanCloud = function() {
-            if (sedangMenerimaDariCloud || !db || !currentUser) return;
+            if (sedangMenerimaDariCloud) return;
+            adaPerubahanTertunda = true;
+            if (!db || !currentUser) {
+                setStatusCloud('Menunggu Koneksi...', 'text-amber-300', 'fa-clock');
+                return;
+            }
             setStatusCloud('Menyimpan...', 'text-amber-300', 'fa-sync fa-spin');
             clearTimeout(timerSimpanCloud);
-            timerSimpanCloud = setTimeout(async () => {
-                try {
-                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'raport_terpadu', 'master_data');
-                    const payload = {
-                        kop: {
-                            pemkab: document.getElementById('input-pemkab').value,
-                            sekolah: document.getElementById('input-sekolah').value,
-                            alamat: document.getElementById('input-alamat').value,
-                            laman: document.getElementById('input-laman').value,
-                            email: document.getElementById('input-email').value,
-                            logoPemkab: document.getElementById('img-logo-pemkab').src,
-                            logoSekolah: document.getElementById('img-logo-sekolah').src
-                        },
-                        identitasUmum: {
-                            semester: document.getElementById('input-semester').value,
-                            tahunPelajaran: document.getElementById('input-tahun-pelajaran').value,
-                            tempatTanggal: document.getElementById('input-tempat-tanggal').value,
-                            tglTerimaMassal: document.getElementById('input-tgl-terima-massal').value,
-                            autoTglTerima: document.getElementById('check-auto-tgl-terima').checked,
-                            kepsekNama: document.getElementById('input-kepsek-nama').value,
-                            kepsekNip: document.getElementById('input-kepsek-nip').value
-                        },
-                        dataPerKelasJson: JSON.stringify(window.getDataPerKelas ? window.getDataPerKelas() : {}),
-                        updatedAt: Date.now()
-                    };
-                    await setDoc(docRef, payload, { merge: true });
-                    setStatusCloud('Tersimpan Online (Semua Perangkat)', 'text-emerald-300', 'fa-cloud');
-                } catch (err) {
-                    console.error('Gagal menyimpan ke cloud:', err);
-                    setStatusCloud('Gagal Sinkron', 'text-rose-300', 'fa-exclamation-circle');
-                }
-            }, 600);
+            timerSimpanCloud = setTimeout(() => {
+                eksekusiSimpanKeCloud(false);
+            }, 350);
         };
+
+        // Tombol simpan manual instan untuk memastikan data terkunci sebelum ditutup / dibuka di perangkat lain
+        window.simpanPermanenSekarang = async function() {
+            clearTimeout(timerSimpanCloud);
+            if (!db || !currentUser) {
+                await initCloudSync();
+            }
+            await eksekusiSimpanKeCloud(true);
+        };
+
+        function terapkanDataDariSnapshot(data) {
+            if (!data) return;
+            sedangMenerimaDariCloud = true;
+            try {
+                if (data.kop) {
+                    if (data.kop.pemkab !== undefined) document.getElementById('input-pemkab').value = data.kop.pemkab;
+                    if (data.kop.sekolah !== undefined) document.getElementById('input-sekolah').value = data.kop.sekolah;
+                    if (data.kop.alamat !== undefined) document.getElementById('input-alamat').value = data.kop.alamat;
+                    if (data.kop.laman !== undefined) document.getElementById('input-laman').value = data.kop.laman;
+                    if (data.kop.email !== undefined) document.getElementById('input-email').value = data.kop.email;
+                    if (data.kop.logoPemkab) document.getElementById('img-logo-pemkab').src = data.kop.logoPemkab;
+                    if (data.kop.logoSekolah) document.getElementById('img-logo-sekolah').src = data.kop.logoSekolah;
+                }
+                if (data.identitasUmum) {
+                    if (data.identitasUmum.semester) document.getElementById('input-semester').value = data.identitasUmum.semester;
+                    if (data.identitasUmum.tahunPelajaran !== undefined) document.getElementById('input-tahun-pelajaran').value = data.identitasUmum.tahunPelajaran;
+                    if (data.identitasUmum.tempatTanggal !== undefined) document.getElementById('input-tempat-tanggal').value = data.identitasUmum.tempatTanggal;
+                    if (data.identitasUmum.tglTerimaMassal !== undefined) document.getElementById('input-tgl-terima-massal').value = data.identitasUmum.tglTerimaMassal;
+                    if (typeof data.identitasUmum.autoTglTerima === 'boolean') document.getElementById('check-auto-tgl-terima').checked = data.identitasUmum.autoTglTerima;
+                    if (data.identitasUmum.kepsekNama !== undefined) document.getElementById('input-kepsek-nama').value = data.identitasUmum.kepsekNama;
+                    if (data.identitasUmum.kepsekNip !== undefined) document.getElementById('input-kepsek-nip').value = data.identitasUmum.kepsekNip;
+                }
+                if (data.dataPerKelasJson && window.terimaDataPerKelasDariCloud) {
+                    window.terimaDataPerKelasDariCloud(JSON.parse(data.dataPerKelasJson));
+                }
+            } finally {
+                sedangMenerimaDariCloud = false;
+            }
+        }
 
         async function initCloudSync() {
             if (!firebaseConfig) {
-                setStatusCloud('Mode Lokal', 'text-slate-300', 'fa-laptop');
+                setStatusCloud('Konfigurasi Cloud Tidak Ditemukan', 'text-rose-300', 'fa-exclamation-triangle');
                 return;
             }
             try {
-                const app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
+                if (!db) {
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+                }
 
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                    currentUser = cred.user;
-                } else {
-                    const cred = await signInAnonymously(auth);
-                    currentUser = cred.user;
+                if (!currentUser) {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                        currentUser = cred.user;
+                    } else {
+                        const cred = await signInAnonymously(auth);
+                        currentUser = cred.user;
+                    }
                 }
 
                 if (!currentUser) return;
@@ -840,46 +912,39 @@
                 const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'raport_terpadu', 'master_data');
                 onSnapshot(docRef, (snapshot) => {
                     if (!snapshot.exists()) {
-                        setStatusCloud('Siap Sinkron Online', 'text-emerald-300', 'fa-cloud');
+                        sudahMuatAwalDariCloud = true;
+                        if (adaPerubahanTertunda) {
+                            eksekusiSimpanKeCloud(false);
+                        } else {
+                            setStatusCloud('Siap Sinkron Online', 'text-emerald-300', 'fa-cloud');
+                        }
                         return;
                     }
-                    const data = snapshot.data();
-                    sedangMenerimaDariCloud = true;
-                    try {
-                        if (data.kop) {
-                            if (data.kop.pemkab !== undefined) document.getElementById('input-pemkab').value = data.kop.pemkab;
-                            if (data.kop.sekolah !== undefined) document.getElementById('input-sekolah').value = data.kop.sekolah;
-                            if (data.kop.alamat !== undefined) document.getElementById('input-alamat').value = data.kop.alamat;
-                            if (data.kop.laman !== undefined) document.getElementById('input-laman').value = data.kop.laman;
-                            if (data.kop.email !== undefined) document.getElementById('input-email').value = data.kop.email;
-                            if (data.kop.logoPemkab) document.getElementById('img-logo-pemkab').src = data.kop.logoPemkab;
-                            if (data.kop.logoSekolah) document.getElementById('img-logo-sekolah').src = data.kop.logoSekolah;
-                        }
-                        if (data.identitasUmum) {
-                            if (data.identitasUmum.semester) document.getElementById('input-semester').value = data.identitasUmum.semester;
-                            if (data.identitasUmum.tahunPelajaran !== undefined) document.getElementById('input-tahun-pelajaran').value = data.identitasUmum.tahunPelajaran;
-                            if (data.identitasUmum.tempatTanggal !== undefined) document.getElementById('input-tempat-tanggal').value = data.identitasUmum.tempatTanggal;
-                            if (data.identitasUmum.tglTerimaMassal !== undefined) document.getElementById('input-tgl-terima-massal').value = data.identitasUmum.tglTerimaMassal;
-                            if (typeof data.identitasUmum.autoTglTerima === 'boolean') document.getElementById('check-auto-tgl-terima').checked = data.identitasUmum.autoTglTerima;
-                            if (data.identitasUmum.kepsekNama !== undefined) document.getElementById('input-kepsek-nama').value = data.identitasUmum.kepsekNama;
-                            if (data.identitasUmum.kepsekNip !== undefined) document.getElementById('input-kepsek-nip').value = data.identitasUmum.kepsekNip;
-                        }
-                        if (data.dataPerKelasJson && window.terimaDataPerKelasDariCloud) {
-                            window.terimaDataPerKelasDariCloud(JSON.parse(data.dataPerKelasJson));
-                        }
-                        setStatusCloud('Data Terkini (Siap Cetak)', 'text-emerald-300', 'fa-check-circle');
-                    } finally {
-                        sedangMenerimaDariCloud = false;
+                    // Jika pengguna sempat menginput sebelum koneksi awal selesai, unggah perubahan tertunda tersebut lebih dulu
+                    if (!sudahMuatAwalDariCloud && adaPerubahanTertunda) {
+                        sudahMuatAwalDariCloud = true;
+                        eksekusiSimpanKeCloud(false);
+                        return;
                     }
+                    sudahMuatAwalDariCloud = true;
+                    terapkanDataDariSnapshot(snapshot.data());
+                    setStatusCloud('Data Tersinkron (Semua Perangkat)', 'text-emerald-300', 'fa-check-circle');
                 }, (error) => {
                     console.error('Error listener cloud:', error);
-                    setStatusCloud('Mode Offline', 'text-amber-300', 'fa-wifi');
+                    setStatusCloud('Koneksi Terputus', 'text-amber-300', 'fa-wifi');
                 });
             } catch (err) {
                 console.error('Inisialisasi cloud gagal:', err);
-                setStatusCloud('Mode Lokal', 'text-slate-300', 'fa-laptop');
+                setStatusCloud('Gagal Menghubungkan Cloud', 'text-rose-300', 'fa-exclamation-circle');
             }
         }
+
+        // Pastikan perubahan terakhir langsung terkirim saat tab ditutup atau direfresh
+        window.addEventListener('beforeunload', () => {
+            if (adaPerubahanTertunda && db && currentUser) {
+                eksekusiSimpanKeCloud(false);
+            }
+        });
 
         window.addEventListener('DOMContentLoaded', () => {
             initCloudSync();
