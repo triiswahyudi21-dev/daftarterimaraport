@@ -1,0 +1,2047 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Tanda Terima & Pengembalian Raport - SMPN 3 Besuki</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS (xlsx) untuk Import & Export File Excel -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- html2pdf.js untuk Unduh PDF Langsung -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Google Fonts: Inter untuk UI & Times New Roman untuk Dokumen Resmi -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+
+        /* Gaya Khusus Dokumen Resmi */
+        .dokumen-kertas {
+            font-family: "Times New Roman", Times, serif;
+            background-color: #ffffff;
+            color: #000000;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 215mm;
+            min-height: 330mm;
+            padding: 12mm 14mm;
+            margin: 0 auto;
+            box-sizing: border-box;
+        }
+
+        /* Garis Ganda Kop Surat Resmi sesuai contoh SMPN 3 Besuki */
+        .garis-kop {
+            border-bottom: 3.5px solid #000000;
+            position: relative;
+        }
+        .garis-kop::after {
+            content: "";
+            display: block;
+            border-bottom: 1px solid #000000;
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: -5px;
+        }
+
+        /* Kunci dimensi logo kiri dan kanan saat cetak & export PDF agar proporsional & tidak melebar */
+        .logo-kop-box {
+            width: 70px !important;
+            height: 70px !important;
+            min-width: 70px !important;
+            max-width: 70px !important;
+            flex: 0 0 70px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            overflow: hidden !important;
+        }
+        .logo-kop-box img {
+            width: auto !important;
+            height: auto !important;
+            max-width: 68px !important;
+            max-height: 68px !important;
+            object-fit: contain !important;
+        }
+
+        /* Tabel Dokumen Resmi */
+        .tabel-raport {
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+            border: 1.5px solid #000000;
+        }
+        .tabel-raport th,
+        .tabel-raport td {
+            border: 1px solid #000000;
+            color: #000000;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            vertical-align: middle;
+        }
+        .tabel-raport th {
+            background-color: #f8fafc;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        /* Teks Khusus Print / PDF agar Nama Panjang Membungkus Rapi Tanpa Terpotong Garis */
+        .print-text-only {
+            display: none;
+            white-space: normal;
+            word-break: break-word;
+            line-height: 1.25;
+        }
+
+        /* Mode Export PDF (html2pdf) */
+        .dokumen-kertas.pdf-export-mode {
+            width: 200mm !important;
+            max-width: 200mm !important;
+            padding: 8mm 8mm !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+        }
+        .dokumen-kertas.pdf-export-mode .screen-only-input {
+            display: none !important;
+        }
+        .dokumen-kertas.pdf-export-mode .print-text-only {
+            display: block !important;
+        }
+        .dokumen-kertas.pdf-export-mode .tabel-raport th,
+        .dokumen-kertas.pdf-export-mode .tabel-raport td {
+            border: 1px solid #000000 !important;
+            padding: 5px 6px !important;
+        }
+
+        /* Aturan Cetak Browser (@media print) */
+        @media print {
+            @page {
+                size: 215mm 330mm;
+                margin: 8mm 10mm;
+            }
+            body {
+                background-color: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .area-pratinjau {
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+                overflow: visible !important;
+            }
+            .dokumen-kertas {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-height: auto !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+            }
+            .logo-kop-box {
+                width: 68px !important;
+                height: 68px !important;
+                min-width: 68px !important;
+                max-width: 68px !important;
+                flex: 0 0 68px !important;
+            }
+            .logo-kop-box img {
+                width: auto !important;
+                height: auto !important;
+                max-width: 66px !important;
+                max-height: 66px !important;
+                object-fit: contain !important;
+            }
+            .screen-only-input {
+                display: none !important;
+            }
+            .print-text-only {
+                display: block !important;
+            }
+            .tabel-raport th,
+            .tabel-raport td {
+                border: 1px solid #000000 !important;
+                padding: 5px 6px !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- Navbar Atas (Tidak Ikut Tercetak) -->
+    <header class="no-print sticky top-0 z-30 bg-slate-900 text-white shadow-md px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 p-2 rounded-lg">
+                    <i class="fas fa-book-open text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-sm sm:text-base leading-tight">Administrasi Penyerahan & Pengembalian Raport</h1>
+                    <div class="flex items-center gap-2 text-xs text-slate-300">
+                        <span>SMP Negeri 3 Besuki — Kabupaten Situbondo</span>
+                        <span id="status-cloud" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 text-[10px] font-semibold">
+                            <i class="fas fa-sync fa-spin"></i> Menghubungkan...
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tombol Aksi Utama -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="salinTautanSiapCetak()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm" title="Salin tautan langsung untuk kelas aktif agar perangkat lain tinggal cetak">
+                    <i class="fas fa-share-alt"></i>
+                    <span>Bagikan Siap Cetak</span>
+                </button>
+                <button type="button" onclick="bukaModalWali('excel')" class="bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fas fa-chalkboard-teacher"></i>
+                    <span>Import Wali Kelas</span>
+                </button>
+                <button type="button" onclick="bukaModalImport('excel')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fas fa-file-import"></i>
+                    <span>Import Siswa</span>
+                </button>
+                <button type="button" onclick="exportKeExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fas fa-file-excel"></i>
+                    <span>Export Excel</span>
+                </button>
+                <button type="button" onclick="unduhPDF()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fas fa-file-pdf"></i>
+                    <span>Unduh PDF</span>
+                </button>
+                <button type="button" onclick="cetakDokumen()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fas fa-print"></i>
+                    <span>Print</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Kontainer Utama -->
+    <main class="max-w-7xl mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- PANEL PENGATURAN KIRI (Tidak Ikut Tercetak) -->
+        <aside class="no-print lg:col-span-4 space-y-4">
+
+            <!-- 1. Pengaturan Kop Surat & Logo -->
+            <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <h2 class="font-bold text-sm text-slate-800 flex items-center gap-2">
+                        <span class="bg-blue-100 text-blue-700 w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">1</span>
+                        Logo & Identitas Kop Surat
+                    </h2>
+                </div>
+
+                <!-- Upload Logo Pemkab & Logo Sekolah -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="border border-dashed border-slate-300 rounded-lg p-2.5 text-center bg-slate-50">
+                        <p class="text-[11px] font-semibold text-slate-600 mb-1.5">Logo Pemkab (Kiri)</p>
+                        <label class="cursor-pointer inline-flex items-center gap-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-medium px-2.5 py-1.5 rounded-lg shadow-sm transition">
+                            <i class="fas fa-upload text-blue-600"></i>
+                            <span>Pilih Gambar</span>
+                            <input type="file" accept="image/*" onchange="uploadLogo(event, 'img-logo-pemkab')" class="hidden">
+                        </label>
+                    </div>
+                    <div class="border border-dashed border-slate-300 rounded-lg p-2.5 text-center bg-slate-50">
+                        <p class="text-[11px] font-semibold text-slate-600 mb-1.5">Logo Sekolah (Kanan)</p>
+                        <label class="cursor-pointer inline-flex items-center gap-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-medium px-2.5 py-1.5 rounded-lg shadow-sm transition">
+                            <i class="fas fa-upload text-emerald-600"></i>
+                            <span>Pilih Gambar</span>
+                            <input type="file" accept="image/*" onchange="uploadLogo(event, 'img-logo-sekolah')" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Instansi Pemerintah</label>
+                    <input type="text" id="input-pemkab" value="PEMERINTAH KABUPATEN SITUBONDO" oninput="updateDokumen()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Sekolah</label>
+                    <input type="text" id="input-sekolah" value="SMP NEGERI 3 BESUKI" oninput="updateDokumen()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Alamat Sekolah</label>
+                    <input type="text" id="input-alamat" value="Jalan Gunung Ringgit Besuki, Situbondo, Jawa Timur 68356," oninput="updateDokumen()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Laman / Website</label>
+                        <input type="text" id="input-laman" value="www.smpn3besuki.sch.id" oninput="updateDokumen()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">E-mail</label>
+                        <input type="text" id="input-email" value="admin@smpn3besuki.sch.id" oninput="updateDokumen()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. Identitas Kelas, Semester, Tahun Pelajaran & Wali Kelas -->
+            <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+                <div class="border-b border-slate-100 pb-2">
+                    <h2 class="font-bold text-sm text-slate-800 flex items-center gap-2">
+                        <span class="bg-blue-100 text-blue-700 w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">2</span>
+                        Identitas Kelas & Wali Kelas
+                    </h2>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Kelas</label>
+                    <select id="input-kelas" onchange="gantiKelas(this.value)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold text-slate-800 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        <optgroup label="Kelas 7">
+                            <option value="7A" selected>Kelas 7A</option>
+                            <option value="7B">Kelas 7B</option>
+                            <option value="7C">Kelas 7C</option>
+                            <option value="7D">Kelas 7D</option>
+                        </optgroup>
+                        <optgroup label="Kelas 8">
+                            <option value="8A">Kelas 8A</option>
+                            <option value="8B">Kelas 8B</option>
+                            <option value="8C">Kelas 8C</option>
+                            <option value="8D">Kelas 8D</option>
+                        </optgroup>
+                        <optgroup label="Kelas 9">
+                            <option value="9A">Kelas 9A</option>
+                            <option value="9B">Kelas 9B</option>
+                            <option value="9C">Kelas 9C</option>
+                            <option value="9D">Kelas 9D</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Semester</label>
+                        <select id="input-semester" onchange="updateDokumen()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <option value="Ganjil" selected>Ganjil</option>
+                            <option value="Genap">Genap</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Tahun Pelajaran</label>
+                        <input type="text" id="input-tahun-pelajaran" value="2026/2027" oninput="updateDokumen()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Input Nama & NIP Wali Kelas melalui Import Excel atau Paste -->
+                <div class="bg-sky-50/80 border border-sky-200 rounded-xl p-3 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <p class="text-xs font-bold text-sky-950 flex items-center gap-1.5">
+                            <i class="fas fa-user-tie text-sky-600"></i>
+                            <span>Data Wali Kelas (<span id="label-wali-kelas-aktif">7A</span>)</span>
+                        </p>
+                        <span id="badge-status-wali" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Belum Diisi</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="bukaModalWali('excel')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 px-2.5 rounded-lg transition flex items-center justify-center gap-1.5 shadow-xs">
+                            <i class="fas fa-file-excel"></i>
+                            <span>Import Excel</span>
+                        </button>
+                        <button type="button" onclick="bukaModalWali('paste')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold py-2 px-2.5 rounded-lg transition flex items-center justify-center gap-1.5 shadow-xs">
+                            <i class="fas fa-paste"></i>
+                            <span>Paste Wali</span>
+                        </button>
+                    </div>
+
+                    <div class="bg-white border border-sky-100 rounded-lg p-2.5 text-xs space-y-1">
+                        <div>
+                            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold block">Nama Wali Kelas</span>
+                            <p id="preview-panel-wali-nama" class="font-semibold text-slate-800 truncate">-</p>
+                        </div>
+                        <div class="pt-1 border-t border-slate-100">
+                            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold block">NIP</span>
+                            <p id="preview-panel-wali-nip" class="font-mono text-[11px] text-slate-600 truncate">-</p>
+                        </div>
+                    </div>
+
+                    <input type="hidden" id="input-wali-nama" value="">
+                    <input type="hidden" id="input-wali-nip" value="">
+                </div>
+            </section>
+
+            <!-- 3. Pengesahan & Tanggal Otomatis -->
+            <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+                <div class="border-b border-slate-100 pb-2">
+                    <h2 class="font-bold text-sm text-slate-800 flex items-center gap-2">
+                        <span class="bg-blue-100 text-blue-700 w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">3</span>
+                        Pengesahan & Tanggal Terima
+                    </h2>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tempat & Tanggal Surat</label>
+                    <input type="text" id="input-tempat-tanggal" value="Besuki, 19 Desember 2026" oninput="sinkronTanggalDariSurat()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+
+                <!-- Tanggal Terima Otomatis ke Tabel -->
+                <div class="bg-blue-50/70 border border-blue-200 rounded-lg p-2.5 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-semibold text-blue-900">Tanggal Terima Raport (Otomatis ke Tabel)</label>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input type="text" id="input-tgl-terima-massal" value="19 Desember 2026" oninput="terapkanTanggalTerimaOtomatis(false)" placeholder="Contoh: 19 Desember 2026" class="flex-1 border border-slate-300 bg-white rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        <button type="button" onclick="terapkanTanggalTerimaOtomatis(true)" title="Terapkan ke semua siswa di kelas ini" class="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition shrink-0">
+                            Isi Semua
+                        </button>
+                    </div>
+                    <label class="flex items-center gap-1.5 text-[11px] text-slate-700 cursor-pointer">
+                        <input type="checkbox" id="check-auto-tgl-terima" checked onchange="terapkanTanggalTerimaOtomatis(true)" class="rounded text-blue-600 focus:ring-blue-500">
+                        <span>Otomatis tampilkan di kolom Tanggal Terima tabel</span>
+                    </label>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Kepala Sekolah</label>
+                    <input type="text" id="input-kepsek-nama" placeholder="Nama lengkap Kepala Sekolah & gelar" oninput="updateDokumen()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">NIP Kepala Sekolah</label>
+                    <input type="text" id="input-kepsek-nip" placeholder="NIP Kepala Sekolah" oninput="updateDokumen()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+            </section>
+
+            <!-- 4. Manajemen Data Siswa Per Kelas -->
+            <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <h2 class="font-bold text-sm text-slate-800 flex items-center gap-2">
+                        <span class="bg-blue-100 text-blue-700 w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">4</span>
+                        Data Siswa (<span id="label-kelas-panel">7A</span>)
+                    </h2>
+                    <span id="badge-jumlah-siswa" class="bg-slate-100 text-slate-700 text-xs font-bold px-2 py-0.5 rounded-full">0 Siswa</span>
+                </div>
+
+                <!-- Pilihan Cepat Kelas 7A - 9D -->
+                <div>
+                    <p class="text-[11px] font-semibold text-slate-500 mb-1.5">Pilih Kelas untuk Kelola Daftar Siswa:</p>
+                    <div id="grid-tombol-kelas" class="grid grid-cols-4 gap-1.5"></div>
+                </div>
+
+                <!-- Tombol Import Excel & Paste -->
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="bukaModalImport('excel')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold py-2 px-2.5 rounded-lg transition flex items-center justify-center gap-1.5">
+                        <i class="fas fa-file-excel"></i>
+                        <span>Import Excel</span>
+                    </button>
+                    <button type="button" onclick="bukaModalImport('paste')" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold py-2 px-2.5 rounded-lg transition flex items-center justify-center gap-1.5">
+                        <i class="fas fa-paste"></i>
+                        <span>Paste Daftar</span>
+                    </button>
+                </div>
+
+                <!-- Tambah Manual Satu Siswa -->
+                <form onsubmit="tambahSiswaManual(event)" class="flex gap-1.5">
+                    <input type="text" id="input-siswa-baru" placeholder="Ketik nama lengkap siswa..." class="flex-1 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition shrink-0">
+                        <i class="fas fa-plus"></i> Tambah
+                    </button>
+                </form>
+
+                <!-- Tombol Utilitas Data Siswa -->
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                    <button type="button" onclick="tambahBarisKosong(5)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition">
+                        +5 Baris Kosong
+                    </button>
+                    <button type="button" onclick="hapusNamaGanda()" class="bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition">
+                        <i class="fas fa-filter"></i> Hapus Ganda
+                    </button>
+                    <button type="button" onclick="konfirmasiResetSiswa()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition ml-auto">
+                        <i class="fas fa-trash-alt"></i> Kosongkan
+                    </button>
+                </div>
+
+                <!-- Daftar Ringkas Siswa di Panel Kiri untuk Hapus Individual -->
+                <div class="border-t border-slate-100 pt-2">
+                    <p class="text-[11px] font-semibold text-slate-500 mb-1.5">Daftar Siswa Tersimpan (Klik ikon sampah untuk hapus baris):</p>
+                    <div id="daftar-siswa-panel" class="max-h-48 overflow-y-auto space-y-1 pr-1 text-xs"></div>
+                </div>
+            </section>
+        </aside>
+
+        <!-- AREA PRATINJAU DOKUMEN RESMI (KANAN) -->
+        <section class="area-pratinjau lg:col-span-8 overflow-x-auto pb-8">
+            <div class="dokumen-kertas">
+
+                <!-- KOP SURAT RESMI (Sesuai contoh dokumen KOP SMPN 3 BESUKI) -->
+                <div class="garis-kop pb-3 mb-5 flex items-center justify-between gap-3">
+                    <!-- Logo Pemkab Situbondo (Kiri) -->
+                    <div class="logo-kop-box w-[70px] h-[70px] flex items-center justify-center shrink-0 overflow-hidden">
+                        <img id="img-logo-pemkab"
+                             src="https://placehold.co/180x180/e2e8f0/1e293b?text=LOGO+PEMKAB"
+                             alt="Logo Pemkab"
+                             class="max-w-full max-h-full w-auto h-auto object-contain">
+                    </div>
+
+                    <!-- Teks Kop Tengah -->
+                    <div class="text-center flex-1 px-1">
+                        <p id="doc-pemkab" class="text-[13pt] font-normal tracking-wide leading-tight uppercase">PEMERINTAH KABUPATEN SITUBONDO</p>
+                        <h1 id="doc-sekolah" class="text-[16pt] font-bold tracking-wide leading-tight uppercase my-0.5">SMP NEGERI 3 BESUKI</h1>
+                        <p id="doc-alamat" class="text-[10.5pt] leading-snug">Jalan Gunung Ringgit Besuki, Situbondo, Jawa Timur 68356,</p>
+                        <p class="text-[10.5pt] italic leading-snug">
+                            laman: <span id="doc-laman" class="text-blue-700">www.smpn3besuki.sch.id</span>
+                            e-mail: <span id="doc-email" class="text-blue-700">admin@smpn3besuki.sch.id</span>
+                        </p>
+                    </div>
+
+                    <!-- Logo Sekolah SMPN 3 Besuki (Kanan) -->
+                    <div class="logo-kop-box w-[70px] h-[70px] flex items-center justify-center shrink-0 overflow-hidden">
+                        <img id="img-logo-sekolah"
+                             src="https://placehold.co/180x180/e2e8f0/1e293b?text=LOGO+SEKOLAH"
+                             alt="Logo Sekolah"
+                             class="max-w-full max-h-full w-auto h-auto object-contain">
+                    </div>
+                </div>
+
+                <!-- JUDUL DOKUMEN (Tanpa Garis Bawah) -->
+                <div class="text-center mb-4">
+                    <h2 class="text-[12.5pt] font-bold uppercase tracking-wide">
+                        DAFTAR TANDA TERIMA DAN PENGEMBALIAN RAPORT SISWA
+                    </h2>
+                </div>
+
+                <!-- IDENTITAS WALI KELAS, KELAS, SEMESTER & TAHUN PELAJARAN -->
+                <table class="w-full text-[11pt] mb-3 border-none">
+                    <tbody>
+                        <tr>
+                            <td class="w-36 py-0.5 font-normal">Nama Wali Kelas</td>
+                            <td class="w-4 py-0.5">:</td>
+                            <td id="doc-wali-nama" class="py-0.5 font-semibold">....................................................................</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 font-normal">Kelas</td>
+                            <td class="py-0.5">:</td>
+                            <td id="doc-kelas" class="py-0.5 font-bold">7A</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 font-normal">Semester</td>
+                            <td class="py-0.5">:</td>
+                            <td id="doc-semester" class="py-0.5">Ganjil</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 font-normal">Tahun Pelajaran</td>
+                            <td class="py-0.5">:</td>
+                            <td id="doc-tahun-pelajaran" class="py-0.5">2026/2027</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <!-- TABEL UTAMA TANDA TERIMA & PENGEMBALIAN RAPORT -->
+                <table class="tabel-raport text-[10.5pt]">
+                    <colgroup>
+                        <col style="width: 6%;">
+                        <col style="width: 34%;">
+                        <col style="width: 15%;">
+                        <col style="width: 15%;">
+                        <col style="width: 15%;">
+                        <col style="width: 15%;">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th rowspan="2" class="py-2 px-1">No</th>
+                            <th rowspan="2" class="py-2 px-2">Nama Siswa</th>
+                            <th colspan="2" class="py-1.5 px-1">Penyerahan Raport</th>
+                            <th colspan="2" class="py-1.5 px-1">Pengembalian Raport</th>
+                        </tr>
+                        <tr>
+                            <th class="py-1.5 px-1">Tanggal Terima</th>
+                            <th class="py-1.5 px-1">Tanda Tangan</th>
+                            <th class="py-1.5 px-1">Tanggal Kembali</th>
+                            <th class="py-1.5 px-1">Tanda Tangan</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-raport">
+                        <!-- Baris siswa dirender otomatis oleh JavaScript -->
+                    </tbody>
+                </table>
+
+                <!-- BLOK PENGESAHAN SEJAJAR (KIRI: KEPALA SEKOLAH, KANAN: WALI KELAS) -->
+                <div class="mt-6 text-[11pt] flex justify-between items-start pl-14 pr-0 break-inside-avoid">
+                    <!-- Kiri: Mengetahui Kepala Sekolah -->
+                    <div class="w-[45%]">
+                        <p class="leading-snug">Mengetahui,</p>
+                        <p class="leading-snug">Kepala Sekolah</p>
+                        <div class="h-16"></div>
+                        <p id="doc-kepsek-nama" class="font-bold underline leading-snug">........................................................</p>
+                        <p class="leading-snug">NIP. <span id="doc-kepsek-nip">................................................</span></p>
+                    </div>
+
+                    <!-- Kanan: Tempat, Tanggal & Wali Kelas -->
+                    <div class="w-[45%] pl-20">
+                        <p id="doc-tempat-tanggal" class="leading-snug">Besuki, 19 Desember 2026</p>
+                        <p class="leading-snug">Wali Kelas <span id="doc-kelas-ttd">7A</span></p>
+                        <div class="h-16"></div>
+                        <p id="doc-wali-nama-ttd" class="font-bold underline leading-snug">........................................................</p>
+                        <p class="leading-snug">NIP. <span id="doc-wali-nip-ttd">................................................</span></p>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL IMPORT EXCEL & PASTE WALI KELAS -->
+    <div id="modal-wali" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-xl w-full overflow-hidden border border-slate-200">
+            <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 class="font-bold text-sm flex items-center gap-2">
+                    <i class="fas fa-chalkboard-teacher text-blue-400"></i>
+                    <span>Input Nama & NIP Wali Kelas (Excel / Paste)</span>
+                </h3>
+                <button type="button" onclick="tutupModalWali()" class="text-slate-300 hover:text-white text-lg">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div class="flex border-b border-slate-200 bg-slate-50 text-xs font-semibold">
+                <button type="button" id="tab-wali-btn-excel" onclick="switchTabWali('excel')" class="flex-1 py-3 text-center border-b-2 border-blue-600 text-blue-700 bg-white">
+                    <i class="fas fa-file-excel mr-1"></i> Upload Excel Wali Kelas
+                </button>
+                <button type="button" id="tab-wali-btn-paste" onclick="switchTabWali('paste')" class="flex-1 py-3 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900">
+                    <i class="fas fa-paste mr-1"></i> Copy-Paste Daftar Wali
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <div id="tab-wali-konten-excel" class="space-y-3">
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-900 space-y-1.5">
+                        <p class="font-semibold"><i class="fas fa-info-circle mr-1"></i> Petunjuk Format Excel Wali Kelas:</p>
+                        <ul class="list-disc pl-5 space-y-1 text-[11px]">
+                            <li>Gunakan kolom <strong>Kelas</strong> (<code>7A</code>–<code>9D</code>), <strong>Nama Wali Kelas</strong>, dan <strong>NIP</strong> (opsional).</li>
+                            <li>Data otomatis terpasang ke masing-masing kelas sehingga saat berpindah kelas, nama dan NIP wali kelas langsung tampil.</li>
+                        </ul>
+                        <div class="pt-1">
+                            <button type="button" onclick="unduhTemplateWaliExcel()" class="inline-flex items-center gap-1.5 bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 font-semibold px-3 py-1.5 rounded-lg text-[11px] transition">
+                                <i class="fas fa-download"></i> Unduh Contoh Template Wali Kelas (.xlsx)
+                            </button>
+                        </div>
+                    </div>
+
+                    <label class="block border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-6 text-center cursor-pointer bg-slate-50 transition">
+                        <i class="fas fa-cloud-upload-alt text-3xl text-emerald-600 mb-2"></i>
+                        <p class="text-sm font-semibold text-slate-700">Klik untuk memilih file Excel (.xlsx, .xls, .csv)</p>
+                        <p class="text-xs text-slate-500 mt-1">Kolom: Kelas | Nama Wali Kelas | NIP</p>
+                        <input type="file" id="input-file-wali-excel" accept=".xlsx,.xls,.csv" onchange="handleFileWaliExcel(event)" class="hidden">
+                    </label>
+                </div>
+
+                <div id="tab-wali-konten-paste" class="hidden space-y-3">
+                    <p class="text-xs text-slate-600">
+                        Salin tabel dari Excel dengan urutan kolom <strong>Kelas [Tab] Nama Wali Kelas [Tab] NIP</strong> (atau ketik manual dipisahkan koma/titik koma):
+                    </p>
+                    <textarea id="textarea-paste-wali" rows="7" placeholder="Contoh salin 3 kolom dari Excel:&#10;7A	Drs. Ahmad Fauzi, M.Pd.	19780512 200501 1 008&#10;8D	Siti Nurhaliza, S.Pd.	19850314 201001 2 015&#10;&#10;Atau isi 1 nama saja untuk kelas aktif saat ini:&#10;Drs. Ahmad Fauzi, M.Pd." class="w-full border border-slate-300 rounded-xl p-3 text-xs font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" onclick="tutupModalWali()" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+                        <button type="button" onclick="prosesImportWaliPaste()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-sm">
+                            <i class="fas fa-check mr-1"></i> Terapkan Wali Kelas
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL IMPORT EXCEL & PASTE DATA SISWA -->
+    <div id="modal-import" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-xl w-full overflow-hidden border border-slate-200">
+            <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 class="font-bold text-sm flex items-center gap-2">
+                    <i class="fas fa-users text-blue-400"></i>
+                    <span>Input Daftar Siswa (Import Excel / Copy-Paste)</span>
+                </h3>
+                <button type="button" onclick="tutupModalImport()" class="text-slate-300 hover:text-white text-lg">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <!-- Tab Navigasi Import -->
+            <div class="flex border-b border-slate-200 bg-slate-50 text-xs font-semibold">
+                <button type="button" id="tab-btn-excel" onclick="switchTabImport('excel')" class="flex-1 py-3 text-center border-b-2 border-blue-600 text-blue-700 bg-white">
+                    <i class="fas fa-file-excel mr-1"></i> Upload File Excel (.xlsx / .csv)
+                </button>
+                <button type="button" id="tab-btn-paste" onclick="switchTabImport('paste')" class="flex-1 py-3 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900">
+                    <i class="fas fa-paste mr-1"></i> Copy-Paste Daftar Nama
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <!-- Pilihan Mode Timpa / Tambah -->
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200 text-xs">
+                    <span class="font-semibold text-slate-700">Mode Import:</span>
+                    <div class="flex items-center gap-4">
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="radio" name="mode-import" value="replace" checked class="text-blue-600">
+                            <span>Ganti data kelas</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="radio" name="mode-import" value="append" class="text-blue-600">
+                            <span>Tambahkan ke daftar</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Konten Tab Excel -->
+                <div id="tab-konten-excel" class="space-y-3">
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-900 space-y-1.5">
+                        <p class="font-semibold"><i class="fas fa-info-circle mr-1"></i> Petunjuk Format Excel:</p>
+                        <ul class="list-disc pl-5 space-y-1 text-[11px]">
+                            <li>Gunakan kolom <strong>Nama Siswa</strong> (atau <strong>Nama</strong>).</li>
+                            <li>Jika menyertakan kolom <strong>Kelas</strong> (<code>7A</code> s.d. <code>9D</code>), siswa otomatis masuk ke masing-masing kelasnya! Jika tidak ada kolom Kelas, seluruh nama masuk ke kelas aktif (<strong id="modal-kelas-aktif-excel">7A</strong>).</li>
+                        </ul>
+                        <div class="pt-1">
+                            <button type="button" onclick="unduhTemplateExcel()" class="inline-flex items-center gap-1.5 bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 font-semibold px-3 py-1.5 rounded-lg text-[11px] transition">
+                                <i class="fas fa-download"></i> Unduh Contoh Template Excel (.xlsx)
+                            </button>
+                        </div>
+                    </div>
+
+                    <label class="block border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-6 text-center cursor-pointer bg-slate-50 transition">
+                        <i class="fas fa-cloud-upload-alt text-3xl text-blue-600 mb-2"></i>
+                        <p class="text-sm font-semibold text-slate-700">Klik untuk memilih file Excel (.xlsx, .xls, .csv)</p>
+                        <p class="text-xs text-slate-500 mt-1">Data nama ganda akan otomatis disaring</p>
+                        <input type="file" id="input-file-excel" accept=".xlsx,.xls,.csv" onchange="handleFileExcel(event)" class="hidden">
+                    </label>
+                </div>
+
+                <!-- Konten Tab Paste -->
+                <div id="tab-konten-paste" class="hidden space-y-3">
+                    <p class="text-xs text-slate-600">
+                        Salin (Ctrl+C) daftar nama siswa dari Excel atau Word lalu tempel (Ctrl+V) di bawah ini. Mendukung 1 kolom (Nama saja untuk kelas <strong id="modal-kelas-aktif-paste">7A</strong>) atau 2 kolom dari Excel (<strong>Nama</strong> &amp; <strong>Kelas</strong>):
+                    </p>
+                    <textarea id="textarea-paste-siswa" rows="7" placeholder="Contoh 1 kolom:&#10;Achmad Maulana&#10;Aisyah Putri Ramadhani&#10;&#10;Atau salin 2 kolom dari Excel (Nama [Tab] Kelas):&#10;Budi Santoso	7A&#10;Siti Aminah	7B" class="w-full border border-slate-300 rounded-xl p-3 text-xs font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" onclick="tutupModalImport()" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+                        <button type="button" onclick="prosesImportPaste()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-sm">
+                            <i class="fas fa-check mr-1"></i> Proses & Masukkan Data
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL KONFIRMASI KOSONGKAN DATA -->
+    <div id="modal-konfirmasi" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4 border border-slate-200">
+            <div class="flex items-center gap-3 text-rose-600">
+                <div class="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-sm text-slate-900">Kosongkan Data Kelas <span id="konfirmasi-nama-kelas">7A</span>?</h3>
+                    <p class="text-xs text-slate-600 mt-0.5">Seluruh nama siswa di kelas ini akan dihapus bersih, dan tabel tetap menampilkan 10 baris kosong bergaris.</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="tutupModalKonfirmasi()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+                <button type="button" onclick="eksekusiResetSiswa()" class="bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold">Ya, Kosongkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTIFIKASI TOAST -->
+    <div id="toast-notif" class="no-print fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 border border-slate-700">
+        <i class="fas fa-check-circle text-emerald-400 text-sm"></i>
+        <span id="toast-pesan">Berhasil disimpan</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Konfigurasi Cloud Storage agar data tersinkronisasi lintas perangkat saat diunggah ke Vercel / web
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'smpn3-besuki-raport';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let sedangMenerimaDariCloud = false;
+        let timerSimpanCloud = null;
+
+        function setStatusCloud(teks, warnaClass = 'text-emerald-300', ikon = 'fa-cloud-check') {
+            const el = document.getElementById('status-cloud');
+            if (!el) return;
+            el.className = `inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 ${warnaClass} text-[10px] font-semibold`;
+            el.innerHTML = `<i class="fas ${ikon}"></i> ${teks}`;
+        }
+
+        // Jadwalkan penyimpanan otomatis ke cloud setiap kali ada perubahan data
+        window.jadwalkanSimpanCloud = function() {
+            if (sedangMenerimaDariCloud || !db || !currentUser) return;
+            setStatusCloud('Menyimpan...', 'text-amber-300', 'fa-sync fa-spin');
+            clearTimeout(timerSimpanCloud);
+            timerSimpanCloud = setTimeout(async () => {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'raport_terpadu', 'master_data');
+                    const payload = {
+                        kop: {
+                            pemkab: document.getElementById('input-pemkab').value,
+                            sekolah: document.getElementById('input-sekolah').value,
+                            alamat: document.getElementById('input-alamat').value,
+                            laman: document.getElementById('input-laman').value,
+                            email: document.getElementById('input-email').value,
+                            logoPemkab: document.getElementById('img-logo-pemkab').src,
+                            logoSekolah: document.getElementById('img-logo-sekolah').src
+                        },
+                        identitasUmum: {
+                            semester: document.getElementById('input-semester').value,
+                            tahunPelajaran: document.getElementById('input-tahun-pelajaran').value,
+                            tempatTanggal: document.getElementById('input-tempat-tanggal').value,
+                            tglTerimaMassal: document.getElementById('input-tgl-terima-massal').value,
+                            autoTglTerima: document.getElementById('check-auto-tgl-terima').checked,
+                            kepsekNama: document.getElementById('input-kepsek-nama').value,
+                            kepsekNip: document.getElementById('input-kepsek-nip').value
+                        },
+                        dataPerKelasJson: JSON.stringify(window.getDataPerKelas ? window.getDataPerKelas() : {}),
+                        updatedAt: Date.now()
+                    };
+                    await setDoc(docRef, payload, { merge: true });
+                    setStatusCloud('Tersimpan Online (Semua Perangkat)', 'text-emerald-300', 'fa-cloud');
+                } catch (err) {
+                    console.error('Gagal menyimpan ke cloud:', err);
+                    setStatusCloud('Gagal Sinkron', 'text-rose-300', 'fa-exclamation-circle');
+                }
+            }, 600);
+        };
+
+        async function initCloudSync() {
+            if (!firebaseConfig) {
+                setStatusCloud('Mode Lokal', 'text-slate-300', 'fa-laptop');
+                return;
+            }
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+
+                if (!currentUser) return;
+
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'raport_terpadu', 'master_data');
+                onSnapshot(docRef, (snapshot) => {
+                    if (!snapshot.exists()) {
+                        setStatusCloud('Siap Sinkron Online', 'text-emerald-300', 'fa-cloud');
+                        return;
+                    }
+                    const data = snapshot.data();
+                    sedangMenerimaDariCloud = true;
+                    try {
+                        if (data.kop) {
+                            if (data.kop.pemkab !== undefined) document.getElementById('input-pemkab').value = data.kop.pemkab;
+                            if (data.kop.sekolah !== undefined) document.getElementById('input-sekolah').value = data.kop.sekolah;
+                            if (data.kop.alamat !== undefined) document.getElementById('input-alamat').value = data.kop.alamat;
+                            if (data.kop.laman !== undefined) document.getElementById('input-laman').value = data.kop.laman;
+                            if (data.kop.email !== undefined) document.getElementById('input-email').value = data.kop.email;
+                            if (data.kop.logoPemkab) document.getElementById('img-logo-pemkab').src = data.kop.logoPemkab;
+                            if (data.kop.logoSekolah) document.getElementById('img-logo-sekolah').src = data.kop.logoSekolah;
+                        }
+                        if (data.identitasUmum) {
+                            if (data.identitasUmum.semester) document.getElementById('input-semester').value = data.identitasUmum.semester;
+                            if (data.identitasUmum.tahunPelajaran !== undefined) document.getElementById('input-tahun-pelajaran').value = data.identitasUmum.tahunPelajaran;
+                            if (data.identitasUmum.tempatTanggal !== undefined) document.getElementById('input-tempat-tanggal').value = data.identitasUmum.tempatTanggal;
+                            if (data.identitasUmum.tglTerimaMassal !== undefined) document.getElementById('input-tgl-terima-massal').value = data.identitasUmum.tglTerimaMassal;
+                            if (typeof data.identitasUmum.autoTglTerima === 'boolean') document.getElementById('check-auto-tgl-terima').checked = data.identitasUmum.autoTglTerima;
+                            if (data.identitasUmum.kepsekNama !== undefined) document.getElementById('input-kepsek-nama').value = data.identitasUmum.kepsekNama;
+                            if (data.identitasUmum.kepsekNip !== undefined) document.getElementById('input-kepsek-nip').value = data.identitasUmum.kepsekNip;
+                        }
+                        if (data.dataPerKelasJson && window.terimaDataPerKelasDariCloud) {
+                            window.terimaDataPerKelasDariCloud(JSON.parse(data.dataPerKelasJson));
+                        }
+                        setStatusCloud('Data Terkini (Siap Cetak)', 'text-emerald-300', 'fa-check-circle');
+                    } finally {
+                        sedangMenerimaDariCloud = false;
+                    }
+                }, (error) => {
+                    console.error('Error listener cloud:', error);
+                    setStatusCloud('Mode Offline', 'text-amber-300', 'fa-wifi');
+                });
+            } catch (err) {
+                console.error('Inisialisasi cloud gagal:', err);
+                setStatusCloud('Mode Lokal', 'text-slate-300', 'fa-laptop');
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initCloudSync();
+        });
+    </script>
+
+    <script>
+        // Daftar seluruh kelas yang tersedia
+        const DAFTAR_KELAS = ['7A', '7B', '7C', '7D', '8A', '8B', '8C', '8D', '9A', '9B', '9C', '9D'];
+        let kelasAktif = '7A';
+
+        // Penyimpanan state terpisah untuk setiap kelas
+        const dataPerKelas = {};
+        DAFTAR_KELAS.forEach(kls => {
+            dataPerKelas[kls] = {
+                waliNama: '',
+                waliNip: '',
+                siswa: []
+            };
+        });
+
+        // Ekspor getter/setter untuk modul Cloud Sync
+        window.getDataPerKelas = () => dataPerKelas;
+        window.terimaDataPerKelasDariCloud = (dataCloud) => {
+            if (!dataCloud) return;
+            DAFTAR_KELAS.forEach(kls => {
+                if (dataCloud[kls]) {
+                    dataPerKelas[kls] = {
+                        waliNama: dataCloud[kls].waliNama || '',
+                        waliNip: dataCloud[kls].waliNip || '',
+                        siswa: Array.isArray(dataCloud[kls].siswa) ? dataCloud[kls].siswa : []
+                    };
+                }
+            });
+            updateDokumen(false);
+            renderTombolKelas();
+            renderTabelSiswa(false);
+        };
+
+        function triggerSimpanCloud() {
+            if (typeof window.jadwalkanSimpanCloud === 'function') {
+                window.jadwalkanSimpanCloud();
+            }
+        }
+
+        // Salin tautan siap cetak lengkap dengan parameter kelas aktif (?kelas=8D)
+        function salinTautanSiapCetak() {
+            const url = new URL(window.location.href);
+            url.searchParams.set('kelas', kelasAktif);
+            const teksUrl = url.toString();
+
+            const tempInput = document.createElement('input');
+            tempInput.value = teksUrl;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            tampilkanToast(`Tautan Kelas ${kelasAktif} disalin! Orang lain tinggal buka & cetak.`);
+        }
+
+        // Menampilkan notifikasi toast singkat
+        // Upload & pratinjau Logo Pemkab / Logo Sekolah (dikompresi ringan agar muat disimpan online)
+        function uploadLogo(event, targetImgId) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const imgTemp = new Image();
+                imgTemp.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maksSisi = 220;
+                    let w = imgTemp.width;
+                    let h = imgTemp.height;
+                    if (w > maksSisi || h > maksSisi) {
+                        if (w > h) {
+                            h = Math.round((h * maksSisi) / w);
+                            w = maksSisi;
+                        } else {
+                            w = Math.round((w * maksSisi) / h);
+                            h = maksSisi;
+                        }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(imgTemp, 0, 0, w, h);
+                    const dataKompres = canvas.toDataURL('image/png', 0.85);
+
+                    const img = document.getElementById(targetImgId);
+                    if (img) {
+                        img.src = dataKompres;
+                        triggerSimpanCloud();
+                        tampilkanToast('Logo diperbarui & disimpan ke cloud');
+                    }
+                };
+                imgTemp.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Memperbarui teks pratinjau kop surat, identitas, dan pengesahan
+        function updateDokumen(simpanCloud = true) {
+            document.getElementById('doc-pemkab').textContent = document.getElementById('input-pemkab').value || 'PEMERINTAH KABUPATEN SITUBONDO';
+            document.getElementById('doc-sekolah').textContent = document.getElementById('input-sekolah').value || 'SMP NEGERI 3 BESUKI';
+            document.getElementById('doc-alamat').textContent = document.getElementById('input-alamat').value || '';
+            document.getElementById('doc-laman').textContent = document.getElementById('input-laman').value || '';
+            document.getElementById('doc-email').textContent = document.getElementById('input-email').value || '';
+
+            document.getElementById('doc-kelas').textContent = kelasAktif;
+            document.getElementById('doc-kelas-ttd').textContent = kelasAktif;
+            document.getElementById('doc-semester').textContent = document.getElementById('input-semester').value || 'Ganjil';
+            document.getElementById('doc-tahun-pelajaran').textContent = document.getElementById('input-tahun-pelajaran').value || '2026/2027';
+
+            const waliNama = (dataPerKelas[kelasAktif].waliNama || '').trim();
+            const waliNip = (dataPerKelas[kelasAktif].waliNip || '').trim();
+            document.getElementById('input-wali-nama').value = waliNama;
+            document.getElementById('input-wali-nip').value = waliNip;
+
+            const labelWaliKelas = document.getElementById('label-wali-kelas-aktif');
+            const badgeStatusWali = document.getElementById('badge-status-wali');
+            const previewPanelNama = document.getElementById('preview-panel-wali-nama');
+            const previewPanelNip = document.getElementById('preview-panel-wali-nip');
+
+            if (labelWaliKelas) labelWaliKelas.textContent = kelasAktif;
+            if (previewPanelNama) previewPanelNama.textContent = waliNama || 'Belum diimpor / ditempel';
+            if (previewPanelNip) previewPanelNip.textContent = waliNip || '-';
+            if (badgeStatusWali) {
+                badgeStatusWali.textContent = waliNama ? 'Terisi' : 'Belum Diisi';
+                badgeStatusWali.className = waliNama
+                    ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800'
+                    : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+            }
+
+            document.getElementById('doc-wali-nama').textContent = waliNama || '....................................................................';
+            document.getElementById('doc-wali-nama-ttd').textContent = waliNama || '........................................................';
+            document.getElementById('doc-wali-nip-ttd').textContent = waliNip || '................................................';
+
+            const tempatTgl = document.getElementById('input-tempat-tanggal').value.trim();
+            document.getElementById('doc-tempat-tanggal').textContent = tempatTgl || 'Besuki, ..............................';
+
+            const kepsekNama = document.getElementById('input-kepsek-nama').value.trim();
+            const kepsekNip = document.getElementById('input-kepsek-nip').value.trim();
+            document.getElementById('doc-kepsek-nama').textContent = kepsekNama || '........................................................';
+            document.getElementById('doc-kepsek-nip').textContent = kepsekNip || '................................................';
+
+            if (simpanCloud) triggerSimpanCloud();
+        }
+
+        // Upload & pratinjau Logo Pemkab / Logo Sekolah
+        function uploadLogo(event, targetImgId) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = document.getElementById(targetImgId);
+                if (img) {
+                    img.src = e.target.result;
+                    tampilkanToast('Logo berhasil diperbarui');
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Memperbarui teks pratinjau kop surat, identitas, dan pengesahan
+        function updateDokumen() {
+            document.getElementById('doc-pemkab').textContent = document.getElementById('input-pemkab').value || 'PEMERINTAH KABUPATEN SITUBONDO';
+            document.getElementById('doc-sekolah').textContent = document.getElementById('input-sekolah').value || 'SMP NEGERI 3 BESUKI';
+            document.getElementById('doc-alamat').textContent = document.getElementById('input-alamat').value || '';
+            document.getElementById('doc-laman').textContent = document.getElementById('input-laman').value || '';
+            document.getElementById('doc-email').textContent = document.getElementById('input-email').value || '';
+
+            document.getElementById('doc-kelas').textContent = kelasAktif;
+            document.getElementById('doc-kelas-ttd').textContent = kelasAktif;
+            document.getElementById('doc-semester').textContent = document.getElementById('input-semester').value || 'Ganjil';
+            document.getElementById('doc-tahun-pelajaran').textContent = document.getElementById('input-tahun-pelajaran').value || '2026/2027';
+
+            const waliNama = (dataPerKelas[kelasAktif].waliNama || '').trim();
+            const waliNip = (dataPerKelas[kelasAktif].waliNip || '').trim();
+            document.getElementById('input-wali-nama').value = waliNama;
+            document.getElementById('input-wali-nip').value = waliNip;
+
+            const labelWaliKelas = document.getElementById('label-wali-kelas-aktif');
+            const badgeStatusWali = document.getElementById('badge-status-wali');
+            const previewPanelNama = document.getElementById('preview-panel-wali-nama');
+            const previewPanelNip = document.getElementById('preview-panel-wali-nip');
+
+            if (labelWaliKelas) labelWaliKelas.textContent = kelasAktif;
+            if (previewPanelNama) previewPanelNama.textContent = waliNama || 'Belum diimpor / ditempel';
+            if (previewPanelNip) previewPanelNip.textContent = waliNip || '-';
+            if (badgeStatusWali) {
+                badgeStatusWali.textContent = waliNama ? 'Terisi' : 'Belum Diisi';
+                badgeStatusWali.className = waliNama
+                    ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800'
+                    : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+            }
+
+            document.getElementById('doc-wali-nama').textContent = waliNama || '....................................................................';
+            document.getElementById('doc-wali-nama-ttd').textContent = waliNama || '........................................................';
+            document.getElementById('doc-wali-nip-ttd').textContent = waliNip || '................................................';
+
+            const tempatTgl = document.getElementById('input-tempat-tanggal').value.trim();
+            document.getElementById('doc-tempat-tanggal').textContent = tempatTgl || 'Besuki, ..............................';
+
+            const kepsekNama = document.getElementById('input-kepsek-nama').value.trim();
+            const kepsekNip = document.getElementById('input-kepsek-nip').value.trim();
+            document.getElementById('doc-kepsek-nama').textContent = kepsekNama || '........................................................';
+            document.getElementById('doc-kepsek-nip').textContent = kepsekNip || '................................................';
+        }
+
+        // Simpan nama & NIP wali kelas per kelas
+        function simpanIdentitasKelas() {
+            dataPerKelas[kelasAktif].waliNama = document.getElementById('input-wali-nama').value;
+            dataPerKelas[kelasAktif].waliNip = document.getElementById('input-wali-nip').value;
+            updateDokumen();
+        }
+
+        // Berpindah antar kelas (7A - 9D)
+        function gantiKelas(kelasBaru) {
+            if (!dataPerKelas[kelasBaru]) return;
+            kelasAktif = kelasBaru;
+
+            document.getElementById('input-kelas').value = kelasAktif;
+            document.getElementById('label-kelas-panel').textContent = kelasAktif;
+            document.getElementById('modal-kelas-aktif-excel').textContent = kelasAktif;
+            document.getElementById('modal-kelas-aktif-paste').textContent = kelasAktif;
+
+            document.getElementById('input-wali-nama').value = dataPerKelas[kelasAktif].waliNama || '';
+            document.getElementById('input-wali-nip').value = dataPerKelas[kelasAktif].waliNip || '';
+
+            updateDokumen(false);
+            renderTombolKelas();
+            renderTabelSiswa(false);
+        }
+
+        // Render tombol pilihan cepat kelas 7A - 9D di panel Data Siswa
+        function renderTombolKelas() {
+            const container = document.getElementById('grid-tombol-kelas');
+            container.innerHTML = '';
+
+            DAFTAR_KELAS.forEach(kls => {
+                const jml = dataPerKelas[kls].siswa.filter(s => s.nama && s.nama.trim() !== '').length;
+                const aktif = kls === kelasAktif;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => gantiKelas(kls);
+                btn.className = aktif
+                    ? 'bg-blue-600 text-white font-bold text-xs py-1.5 px-2 rounded-lg shadow-xs flex items-center justify-between'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs py-1.5 px-2 rounded-lg flex items-center justify-between transition';
+                btn.innerHTML = `<span>${kls}</span><span class="text-[10px] px-1.5 rounded-full ${aktif ? 'bg-blue-500 text-white' : 'bg-white text-slate-600'}">${jml}</span>`;
+                container.appendChild(btn);
+            });
+        }
+
+        // Ekstrak tanggal otomatis dari Tempat & Tanggal Surat ke Tanggal Terima
+        function sinkronTanggalDariSurat() {
+            updateDokumen();
+            const tempatTgl = document.getElementById('input-tempat-tanggal').value.trim();
+            const bagianTanggal = tempatTgl.includes(',') ? tempatTgl.split(',').slice(1).join(',').trim() : tempatTgl;
+            const inputMassal = document.getElementById('input-tgl-terima-massal');
+            if (inputMassal && bagianTanggal) {
+                inputMassal.value = bagianTanggal;
+                terapkanTanggalTerimaOtomatis(false);
+            }
+        }
+
+        // Terapkan Tanggal Terima Otomatis ke seluruh baris siswa yang memiliki nama
+        function terapkanTanggalTerimaOtomatis(tampilkanNotif = false) {
+            const aktifAuto = document.getElementById('check-auto-tgl-terima').checked;
+            const nilaiTgl = document.getElementById('input-tgl-terima-massal').value.trim();
+
+            if (!aktifAuto && !tampilkanNotif) return;
+
+            dataPerKelas[kelasAktif].siswa.forEach(s => {
+                if (s.nama && s.nama.trim() !== '') {
+                    s.tglTerima = aktifAuto ? nilaiTgl : '';
+                }
+            });
+
+            renderTabelSiswa();
+            if (tampilkanNotif) {
+                tampilkanToast(aktifAuto
+                    ? `Tanggal terima "${nilaiTgl}" diterapkan ke kelas ${kelasAktif}`
+                    : `Tanggal terima otomatis dinonaktifkan`);
+            }
+        }
+
+        // Ambil nilai default tanggal terima jika fitur otomatis dicentang
+        function getTanggalTerimaDefault() {
+            const aktifAuto = document.getElementById('check-auto-tgl-terima')?.checked;
+            const nilaiTgl = document.getElementById('input-tgl-terima-massal')?.value.trim() || '';
+            return aktifAuto ? nilaiTgl : '';
+        }
+
+        // Render tabel siswa di dokumen utama & daftar ringkas di panel kiri
+        function renderTabelSiswa(simpanCloud = true) {
+            const tbody = document.getElementById('tbody-raport');
+            const panelList = document.getElementById('daftar-siswa-panel');
+            let daftarSiswa = dataPerKelas[kelasAktif].siswa;
+
+            // Jika daftar kosong sama sekali, tampilkan 10 baris kosong bergaris sebagai blangko
+            if (daftarSiswa.length === 0) {
+                for (let i = 0; i < 10; i++) {
+                    daftarSiswa.push({ nama: '', tglTerima: '', tglKembali: '' });
+                }
+            }
+
+            tbody.innerHTML = '';
+            panelList.innerHTML = '';
+
+            let jumlahBernama = 0;
+
+            daftarSiswa.forEach((item, index) => {
+                const noUrut = index + 1;
+                const adaNama = item.nama && item.nama.trim() !== '';
+                if (adaNama) jumlahBernama++;
+
+                // Nomor tanda tangan zig-zag (ganjil kiri, genap tengah)
+                const posisiTtd = noUrut % 2 === 1 ? 'text-left pl-2' : 'text-center';
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="text-center py-1.5 px-1">${noUrut}</td>
+                    <td class="py-1 px-2">
+                        <input type="text"
+                               value="${escapeHtml(item.nama)}"
+                               oninput="editSelSiswa(${index}, 'nama', this.value)"
+                               placeholder=""
+                               class="screen-only-input w-full bg-transparent focus:bg-blue-50 focus:outline-none px-1 py-0.5 rounded">
+                        <span class="print-text-only">${escapeHtml(item.nama)}</span>
+                    </td>
+                    <td class="py-1 px-1 text-center">
+                        <input type="text"
+                               value="${escapeHtml(item.tglTerima)}"
+                               oninput="editSelSiswa(${index}, 'tglTerima', this.value)"
+                               class="screen-only-input w-full text-center bg-transparent focus:bg-blue-50 focus:outline-none px-1 py-0.5 rounded text-[10pt]">
+                        <span class="print-text-only text-[10pt]">${escapeHtml(item.tglTerima)}</span>
+                    </td>
+                    <td class="py-1.5 px-1 ${posisiTtd} text-[9.5pt] text-slate-700">${noUrut}............</td>
+                    <td class="py-1 px-1 text-center">
+                        <input type="text"
+                               value="${escapeHtml(item.tglKembali)}"
+                               oninput="editSelSiswa(${index}, 'tglKembali', this.value)"
+                               class="screen-only-input w-full text-center bg-transparent focus:bg-blue-50 focus:outline-none px-1 py-0.5 rounded text-[10pt]">
+                        <span class="print-text-only text-[10pt]">${escapeHtml(item.tglKembali)}</span>
+                    </td>
+                    <td class="py-1.5 px-1 ${posisiTtd} text-[9.5pt] text-slate-700">${noUrut}............</td>
+                `;
+                tbody.appendChild(tr);
+
+                // Tambahkan ke daftar ringkas di panel kiri jika memiliki nama
+                if (adaNama) {
+                    const rowPanel = document.createElement('div');
+                    rowPanel.className = 'flex items-center justify-between bg-slate-50 hover:bg-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-200';
+                    rowPanel.innerHTML = `
+                        <span class="truncate pr-2 text-slate-700"><strong class="text-slate-500 mr-1">${noUrut}.</strong> ${escapeHtml(item.nama)}</span>
+                        <button type="button" onclick="hapusSiswa(${index})" title="Hapus siswa ini" class="text-rose-500 hover:text-rose-700 px-1">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    `;
+                    panelList.appendChild(rowPanel);
+                }
+            });
+
+            if (jumlahBernama === 0) {
+                panelList.innerHTML = '<p class="text-center text-slate-400 italic py-3">Belum ada nama siswa. Tabel menampilkan 10 baris kosong bergaris.</p>';
+            }
+
+            document.getElementById('badge-jumlah-siswa').textContent = `${jumlahBernama} Siswa`;
+            renderTombolKelas();
+            if (simpanCloud) triggerSimpanCloud();
+        }
+
+        // Escape karakter HTML agar aman di atribut value
+        function escapeHtml(teks) {
+            if (!teks) return '';
+            return String(teks)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // Edit langsung sel tabel di pratinjau
+        function editSelSiswa(index, field, nilai) {
+            const baris = dataPerKelas[kelasAktif].siswa[index];
+            if (!baris) return;
+            baris[field] = nilai;
+
+            // Jika user baru mengetik nama pada baris kosong dan tanggal terima otomatis aktif
+            if (field === 'nama' && nilai.trim() !== '' && !baris.tglTerima) {
+                const tglAuto = getTanggalTerimaDefault();
+                if (tglAuto) {
+                    baris.tglTerima = tglAuto;
+                }
+            }
+
+            // Sinkronkan teks span cetak pada baris yang sama tanpa merender ulang seluruh tabel agar fokus kursor tidak hilang
+            const tbody = document.getElementById('tbody-raport');
+            const tr = tbody.children[index];
+            if (tr) {
+                const spans = tr.querySelectorAll('.print-text-only');
+                if (field === 'nama' && spans[0]) spans[0].textContent = nilai;
+                if (field === 'tglTerima' && spans[1]) spans[1].textContent = nilai;
+                if (field === 'tglKembali' && spans[2]) spans[2].textContent = nilai;
+            }
+
+            const jumlahBernama = dataPerKelas[kelasAktif].siswa.filter(s => s.nama && s.nama.trim() !== '').length;
+            document.getElementById('badge-jumlah-siswa').textContent = `${jumlahBernama} Siswa`;
+            renderTombolKelas();
+            triggerSimpanCloud();
+        }
+
+        // Tambah siswa secara manual dari form panel kiri
+        function tambahSiswaManual(event) {
+            event.preventDefault();
+            const input = document.getElementById('input-siswa-baru');
+            const namaBaru = input.value.trim();
+            if (!namaBaru) return;
+
+            // Cek duplikat nama (case-insensitive)
+            const sudahAda = dataPerKelas[kelasAktif].siswa.some(
+                s => s.nama && s.nama.trim().toLowerCase() === namaBaru.toLowerCase()
+            );
+            if (sudahAda) {
+                tampilkanToast(`Nama "${namaBaru}" sudah ada di kelas ${kelasAktif}`);
+                return;
+            }
+
+            // Hapus baris-baris kosong di bagian akhir sebelum menyisipkan siswa baru
+            dataPerKelas[kelasAktif].siswa = dataPerKelas[kelasAktif].siswa.filter(s => s.nama && s.nama.trim() !== '');
+            dataPerKelas[kelasAktif].siswa.push({
+                nama: namaBaru,
+                tglTerima: getTanggalTerimaDefault(),
+                tglKembali: ''
+            });
+
+            input.value = '';
+            renderTabelSiswa();
+            tampilkanToast(`Siswa "${namaBaru}" ditambahkan ke kelas ${kelasAktif}`);
+        }
+
+        // Tambah N baris kosong bergaris di bagian bawah tabel
+        function tambahBarisKosong(jumlah = 5) {
+            for (let i = 0; i < jumlah; i++) {
+                dataPerKelas[kelasAktif].siswa.push({ nama: '', tglTerima: '', tglKembali: '' });
+            }
+            renderTabelSiswa();
+            tampilkanToast(`+${jumlah} baris kosong ditambahkan`);
+        }
+
+        // Hapus satu baris siswa
+        function hapusSiswa(index) {
+            dataPerKelas[kelasAktif].siswa.splice(index, 1);
+            renderTabelSiswa();
+            tampilkanToast('Baris siswa dihapus');
+        }
+
+        // Hapus nama ganda / duplikat di kelas aktif
+        function hapusNamaGanda() {
+            const seen = new Set();
+            const sebelum = dataPerKelas[kelasAktif].siswa.filter(s => s.nama && s.nama.trim() !== '').length;
+
+            dataPerKelas[kelasAktif].siswa = dataPerKelas[kelasAktif].siswa.filter(s => {
+                const namaBersih = (s.nama || '').trim();
+                if (!namaBersih) return false;
+                const kunci = namaBersih.toLowerCase();
+                if (seen.has(kunci)) return false;
+                seen.add(kunci);
+                return true;
+            });
+
+            const sesudah = dataPerKelas[kelasAktif].siswa.length;
+            const terhapus = sebelum - sesudah;
+            renderTabelSiswa();
+            tampilkanToast(terhapus > 0 ? `${terhapus} nama ganda berhasil dihapus` : 'Tidak ditemukan nama ganda');
+        }
+
+        // Modal Konfirmasi Kosongkan Siswa
+        function konfirmasiResetSiswa() {
+            document.getElementById('konfirmasi-nama-kelas').textContent = kelasAktif;
+            document.getElementById('modal-konfirmasi').classList.remove('hidden');
+        }
+
+        function tutupModalKonfirmasi() {
+            document.getElementById('modal-konfirmasi').classList.add('hidden');
+        }
+
+        function eksekusiResetSiswa() {
+            dataPerKelas[kelasAktif].siswa = [];
+            tutupModalKonfirmasi();
+            renderTabelSiswa();
+            tampilkanToast(`Data siswa kelas ${kelasAktif} dikosongkan`);
+        }
+
+        // Modal Import Excel & Paste
+        function bukaModalImport(tab = 'excel') {
+            document.getElementById('modal-kelas-aktif-excel').textContent = kelasAktif;
+            document.getElementById('modal-kelas-aktif-paste').textContent = kelasAktif;
+            switchTabImport(tab);
+            document.getElementById('modal-import').classList.remove('hidden');
+        }
+
+        function tutupModalImport() {
+            document.getElementById('modal-import').classList.add('hidden');
+        }
+
+        function switchTabImport(tab) {
+            const btnExcel = document.getElementById('tab-btn-excel');
+            const btnPaste = document.getElementById('tab-btn-paste');
+            const kontenExcel = document.getElementById('tab-konten-excel');
+            const kontenPaste = document.getElementById('tab-konten-paste');
+
+            if (tab === 'excel') {
+                btnExcel.className = 'flex-1 py-3 text-center border-b-2 border-blue-600 text-blue-700 bg-white';
+                btnPaste.className = 'flex-1 py-3 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900';
+                kontenExcel.classList.remove('hidden');
+                kontenPaste.classList.add('hidden');
+            } else {
+                btnPaste.className = 'flex-1 py-3 text-center border-b-2 border-blue-600 text-blue-700 bg-white';
+                btnExcel.className = 'flex-1 py-3 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900';
+                kontenPaste.classList.remove('hidden');
+                kontenExcel.classList.add('hidden');
+            }
+        }
+
+        // Normalisasi kode kelas (misal "7 a" -> "7A")
+        function normalisasiKelas(teksKelas) {
+            if (!teksKelas) return null;
+            const bersih = String(teksKelas).toUpperCase().replace(/[^0-9A-Z]/g, '');
+            return DAFTAR_KELAS.includes(bersih) ? bersih : null;
+        }
+
+        // Memasukkan array pasangan { nama, kelas } ke penyimpanan per kelas tanpa nama ganda
+        function masukkanDataTerstruktur(daftarItem, mode) {
+            const kelompok = {};
+            daftarItem.forEach(item => {
+                const klsTujuan = item.kelas || kelasAktif;
+                if (!kelompok[klsTujuan]) kelompok[klsTujuan] = [];
+                kelompok[klsTujuan].push(item.nama);
+            });
+
+            const tglDefault = getTanggalTerimaDefault();
+            let totalMasuk = 0;
+
+            Object.keys(kelompok).forEach(kls => {
+                if (mode === 'replace') {
+                    dataPerKelas[kls].siswa = [];
+                } else {
+                    dataPerKelas[kls].siswa = dataPerKelas[kls].siswa.filter(s => s.nama && s.nama.trim() !== '');
+                }
+
+                const existingSet = new Set(
+                    dataPerKelas[kls].siswa.map(s => s.nama.trim().toLowerCase())
+                );
+
+                kelompok[kls].forEach(nama => {
+                    const bersih = nama.replace(/^\d+[\.\)\-\s]+/, '').trim();
+                    if (!bersih) return;
+                    const kunci = bersih.toLowerCase();
+                    if (!existingSet.has(kunci)) {
+                        existingSet.add(kunci);
+                        dataPerKelas[kls].siswa.push({
+                            nama: bersih,
+                            tglTerima: tglDefault,
+                            tglKembali: ''
+                        });
+                        totalMasuk++;
+                    }
+                });
+            });
+
+            renderTabelSiswa();
+            return { totalMasuk, jumlahKelas: Object.keys(kelompok).length };
+        }
+
+        // Proses upload file Excel (.xlsx, .xls, .csv)
+        function handleFileExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const mode = document.querySelector('input[name="mode-import"]:checked').value;
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheetPertama = workbook.Sheets[workbook.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(sheetPertama, { header: 1, defval: '' });
+
+                    if (!rows || rows.length === 0) {
+                        tampilkanToast('File Excel kosong');
+                        return;
+                    }
+
+                    // Deteksi indeks kolom Nama dan Kelas pada baris header
+                    let idxNama = -1;
+                    let idxKelas = -1;
+                    let barisMulai = 0;
+
+                    for (let r = 0; r < Math.min(5, rows.length); r++) {
+                        const baris = rows[r].map(c => String(c).toLowerCase().trim());
+                        const cariNama = baris.findIndex(h => h.includes('nama'));
+                        if (cariNama !== -1) {
+                            idxNama = cariNama;
+                            idxKelas = baris.findIndex(h => h.includes('kelas') || h === 'kls');
+                            barisMulai = r + 1;
+                            break;
+                        }
+                    }
+
+                    // Jika tidak ada header eksplisit, tebak kolom
+                    if (idxNama === -1) {
+                        const sampel = rows[0];
+                        if (sampel.length >= 2 && /^\d+$/.test(String(sampel[0]).trim())) {
+                            idxNama = 1;
+                            if (sampel.length >= 3) idxKelas = 2;
+                        } else {
+                            idxNama = 0;
+                            if (sampel.length >= 2) idxKelas = 1;
+                        }
+                    }
+
+                    const hasilParsing = [];
+                    for (let r = barisMulai; r < rows.length; r++) {
+                        const row = rows[r];
+                        const namaVal = String(row[idxNama] || '').trim();
+                        if (!namaVal || namaVal.toLowerCase() === 'nama siswa' || namaVal.toLowerCase() === 'nama') continue;
+
+                        const klsVal = idxKelas !== -1 ? normalisasiKelas(row[idxKelas]) : null;
+                        hasilParsing.push({ nama: namaVal, kelas: klsVal });
+                    }
+
+                    if (hasilParsing.length === 0) {
+                        tampilkanToast('Tidak ada data nama siswa yang terbaca dari file Excel');
+                        return;
+                    }
+
+                    const ringkasan = masukkanDataTerstruktur(hasilParsing, mode);
+                    tutupModalImport();
+                    event.target.value = '';
+                    tampilkanToast(`Berhasil mengimpor ${ringkasan.totalMasuk} siswa (${ringkasan.jumlahKelas} kelas)`);
+                } catch (err) {
+                    console.error(err);
+                    tampilkanToast('Gagal membaca file Excel. Pastikan format file valid.');
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Proses input copy-paste teks (1 kolom atau 2 kolom tab-separated dari Excel)
+        function prosesImportPaste() {
+            const teks = document.getElementById('textarea-paste-siswa').value.trim();
+            if (!teks) {
+                tampilkanToast('Silakan tempel daftar nama siswa terlebih dahulu');
+                return;
+            }
+
+            const mode = document.querySelector('input[name="mode-import"]:checked').value;
+            const barisList = teks.split(/\r?\n/);
+            const hasilParsing = [];
+
+            barisList.forEach(baris => {
+                const trimBaris = baris.trim();
+                if (!trimBaris) return;
+
+                if (trimBaris.includes('\t')) {
+                    const kolom = trimBaris.split('\t').map(k => k.trim());
+                    // Cek apakah kolom pertama adalah nomor urut
+                    let namaKandidat = kolom[0];
+                    let kelasKandidat = kolom[1] || '';
+                    if (/^\d+$/.test(kolom[0]) && kolom[1]) {
+                        namaKandidat = kolom[1];
+                        kelasKandidat = kolom[2] || '';
+                    }
+                    if (namaKandidat.toLowerCase().includes('nama siswa')) return;
+                    hasilParsing.push({
+                        nama: namaKandidat,
+                        kelas: normalisasiKelas(kelasKandidat)
+                    });
+                } else {
+                    if (trimBaris.toLowerCase() === 'nama siswa') return;
+                    hasilParsing.push({
+                        nama: trimBaris,
+                        kelas: null
+                    });
+                }
+            });
+
+            if (hasilParsing.length === 0) {
+                tampilkanToast('Tidak ada nama siswa valid yang ditemukan');
+                return;
+            }
+
+            const ringkasan = masukkanDataTerstruktur(hasilParsing, mode);
+            document.getElementById('textarea-paste-siswa').value = '';
+            tutupModalImport();
+            tampilkanToast(`Berhasil memproses ${ringkasan.totalMasuk} siswa`);
+        }
+
+        // Modal Import Excel & Paste Wali Kelas
+        function bukaModalWali(tab = 'excel') {
+            switchTabWali(tab);
+            document.getElementById('modal-wali').classList.remove('hidden');
+        }
+
+        function tutupModalWali() {
+            document.getElementById('modal-wali').classList.add('hidden');
+        }
+
+        function switchTabWali(tab) {
+            const btnExcel = document.getElementById('tab-wali-btn-excel');
+            const btnPaste = document.getElementById('tab-wali-btn-paste');
+            const kontenExcel = document.getElementById('tab-wali-konten-excel');
+            const kontenPaste = document.getElementById('tab-wali-konten-paste');
+
+            if (tab === 'excel') {
+                btnExcel.className = 'flex-1 py-3 text-center border-b-2 border-blue-600 text-blue-700 bg-white';
+                btnPaste.className = 'flex-1 py-3 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900';
+                kontenExcel.classList.remove('hidden');
+                kontenPaste.classList.add('hidden');
+            } else {
+                btnPaste.className = 'flex-1 py-3 text-center border-b-2 border-blue-600 text-blue-700 bg-white';
+                btnExcel.className = 'flex-1 py-3 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900';
+                kontenPaste.classList.remove('hidden');
+                kontenExcel.classList.add('hidden');
+            }
+        }
+
+        // Terapkan hasil parsing daftar wali kelas ke penyimpanan masing-masing kelas
+        function terapkanDataWali(daftarWali) {
+            let jumlahTerupdate = 0;
+            daftarWali.forEach(item => {
+                const kls = item.kelas || kelasAktif;
+                if (!dataPerKelas[kls]) return;
+                if (item.nama) {
+                    dataPerKelas[kls].waliNama = item.nama.trim();
+                    if (item.nip !== undefined) {
+                        dataPerKelas[kls].waliNip = String(item.nip).trim();
+                    }
+                    jumlahTerupdate++;
+                }
+            });
+
+            // Perbarui form dan pratinjau jika kelas aktif ikut terupdate
+            document.getElementById('input-wali-nama').value = dataPerKelas[kelasAktif].waliNama || '';
+            document.getElementById('input-wali-nip').value = dataPerKelas[kelasAktif].waliNip || '';
+            updateDokumen(true);
+            return jumlahTerupdate;
+        }
+
+        // Upload & baca file Excel Wali Kelas
+        function handleFileWaliExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+                    let idxKelas = -1;
+                    let idxNama = -1;
+                    let idxNip = -1;
+                    let barisMulai = 0;
+
+                    for (let r = 0; r < Math.min(5, rows.length); r++) {
+                        const baris = rows[r].map(c => String(c).toLowerCase().trim());
+                        const cariNama = baris.findIndex(h => h.includes('nama') || h.includes('wali'));
+                        const cariKelas = baris.findIndex(h => h.includes('kelas') || h === 'kls');
+                        if (cariNama !== -1 || cariKelas !== -1) {
+                            idxKelas = cariKelas;
+                            idxNama = cariNama !== -1 ? cariNama : (cariKelas === 0 ? 1 : 0);
+                            idxNip = baris.findIndex(h => h.includes('nip'));
+                            barisMulai = r + 1;
+                            break;
+                        }
+                    }
+
+                    if (idxNama === -1) {
+                        idxKelas = 0;
+                        idxNama = 1;
+                        idxNip = 2;
+                    }
+
+                    const hasil = [];
+                    for (let r = barisMulai; r < rows.length; r++) {
+                        const row = rows[r];
+                        const klsVal = idxKelas !== -1 ? normalisasiKelas(row[idxKelas]) : kelasAktif;
+                        const namaVal = String(row[idxNama] || '').trim();
+                        const nipVal = idxNip !== -1 ? String(row[idxNip] || '').trim() : '';
+                        if (!namaVal || namaVal.toLowerCase().includes('nama wali')) continue;
+                        hasil.push({ kelas: klsVal, nama: namaVal, nip: nipVal });
+                    }
+
+                    if (hasil.length === 0) {
+                        tampilkanToast('Tidak ada data wali kelas yang terbaca');
+                        return;
+                    }
+
+                    const jml = terapkanDataWali(hasil);
+                    tutupModalWali();
+                    event.target.value = '';
+                    tampilkanToast(`Berhasil mengimpor ${jml} data Wali Kelas`);
+                } catch (err) {
+                    console.error(err);
+                    tampilkanToast('Gagal membaca file Excel Wali Kelas');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Proses Copy-Paste daftar Wali Kelas
+        function prosesImportWaliPaste() {
+            const teks = document.getElementById('textarea-paste-wali').value.trim();
+            if (!teks) {
+                tampilkanToast('Silakan tempel data wali kelas terlebih dahulu');
+                return;
+            }
+
+            const barisList = teks.split(/\r?\n/);
+            const hasil = [];
+
+            barisList.forEach(baris => {
+                const trimBaris = baris.trim();
+                if (!trimBaris) return;
+
+                if (trimBaris.includes('\t') || trimBaris.includes(';')) {
+                    const pemisah = trimBaris.includes('\t') ? '\t' : ';';
+                    const kolom = trimBaris.split(pemisah).map(k => k.trim());
+                    const klsCek = normalisasiKelas(kolom[0]);
+
+                    if (klsCek && kolom[1]) {
+                        hasil.push({ kelas: klsCek, nama: kolom[1], nip: kolom[2] || '' });
+                    } else if (kolom[0] && !kolom[0].toLowerCase().includes('kelas')) {
+                        const klsKedua = normalisasiKelas(kolom[1]);
+                        if (klsKedua) {
+                            hasil.push({ kelas: klsKedua, nama: kolom[0], nip: kolom[2] || '' });
+                        } else {
+                            hasil.push({ kelas: kelasAktif, nama: kolom[0], nip: kolom[1] || '' });
+                        }
+                    }
+                } else {
+                    if (trimBaris.toLowerCase().includes('nama wali')) return;
+                    hasil.push({ kelas: kelasAktif, nama: trimBaris });
+                }
+            });
+
+            if (hasil.length === 0) {
+                tampilkanToast('Format teks wali kelas tidak dikenali');
+                return;
+            }
+
+            const jml = terapkanDataWali(hasil);
+            document.getElementById('textarea-paste-wali').value = '';
+            tutupModalWali();
+            tampilkanToast(`Berhasil memperbarui ${jml} data Wali Kelas`);
+        }
+
+        // Unduh contoh template Excel Wali Kelas
+        function unduhTemplateWaliExcel() {
+            const dataTemplate = [
+                ['Kelas', 'Nama Wali Kelas', 'NIP'],
+                ['7A', 'Drs. Ahmad Fauzi, M.Pd.', '19780512 200501 1 008'],
+                ['7B', 'Siti Nurhaliza, S.Pd.', '19850314 201001 2 015'],
+                ['8D', 'Bambang Sutrisno, S.Pd.', '19800817 200801 1 012']
+            ];
+            const ws = XLSX.utils.aoa_to_sheet(dataTemplate);
+            ws['!cols'] = [{ wch: 10 }, { wch: 32 }, { wch: 26 }];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Wali Kelas');
+            XLSX.writeFile(wb, 'Template_Wali_Kelas_SMPN3_Besuki.xlsx');
+        }
+
+        // Unduh contoh template file Excel (.xlsx)
+        function unduhTemplateExcel() {
+            const dataTemplate = [
+                ['No', 'Nama Siswa', 'Kelas'],
+                [1, 'Achmad Maulana', '7A'],
+                [2, 'Aisyah Putri Ramadhani', '7A'],
+                [3, 'Budi Santoso', '7B'],
+                [4, 'Citra Ayu Lestari', '7B']
+            ];
+            const ws = XLSX.utils.aoa_to_sheet(dataTemplate);
+            ws['!cols'] = [{ wch: 6 }, { wch: 32 }, { wch: 10 }];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Template Siswa');
+            XLSX.writeFile(wb, 'Template_Daftar_Siswa_SMPN3_Besuki.xlsx');
+        }
+
+        // Export dokumen aktif ke file Excel (.xlsx)
+        function exportKeExcel() {
+            const pemkab = document.getElementById('input-pemkab').value.trim();
+            const sekolah = document.getElementById('input-sekolah').value.trim();
+            const alamat = document.getElementById('input-alamat').value.trim();
+            const laman = document.getElementById('input-laman').value.trim();
+            const email = document.getElementById('input-email').value.trim();
+            const semester = document.getElementById('input-semester').value.trim();
+            const tahunPelajaran = document.getElementById('input-tahun-pelajaran').value.trim();
+            const waliNama = document.getElementById('input-wali-nama').value.trim() || '........................................................';
+            const waliNip = document.getElementById('input-wali-nip').value.trim() || '................................................';
+            const tempatTgl = document.getElementById('input-tempat-tanggal').value.trim();
+            const kepsekNama = document.getElementById('input-kepsek-nama').value.trim() || '........................................................';
+            const kepsekNip = document.getElementById('input-kepsek-nip').value.trim() || '................................................';
+
+            const aoa = [
+                [pemkab],
+                [sekolah],
+                [`${alamat} laman: ${laman} e-mail: ${email}`],
+                [],
+                ['DAFTAR TANDA TERIMA DAN PENGEMBALIAN RAPORT SISWA'],
+                [],
+                ['Nama Wali Kelas', `: ${waliNama}`],
+                ['Kelas', `: ${kelasAktif}`],
+                ['Semester', `: ${semester}`],
+                ['Tahun Pelajaran', `: ${tahunPelajaran}`],
+                [],
+                ['No', 'Nama Siswa', 'Tanggal Terima', 'Tanda Tangan', 'Tanggal Kembali', 'Tanda Tangan']
+            ];
+
+            const daftar = dataPerKelas[kelasAktif].siswa;
+            daftar.forEach((s, idx) => {
+                const no = idx + 1;
+                const ttd = no % 2 === 1 ? `${no}............` : `        ${no}............`;
+                aoa.push([no, s.nama || '', s.tglTerima || '', ttd, s.tglKembali || '', ttd]);
+            });
+
+            aoa.push([]);
+            aoa.push(['Mengetahui,', '', '', '', tempatTgl]);
+            aoa.push(['Kepala Sekolah', '', '', '', `Wali Kelas ${kelasAktif}`]);
+            aoa.push([]);
+            aoa.push([]);
+            aoa.push([]);
+            aoa.push([kepsekNama, '', '', '', waliNama]);
+            aoa.push([`NIP. ${kepsekNip}`, '', '', '', `NIP. ${waliNip}`]);
+
+            const ws = XLSX.utils.aoa_to_sheet(aoa);
+            ws['!cols'] = [
+                { wch: 6 },
+                { wch: 34 },
+                { wch: 18 },
+                { wch: 18 },
+                { wch: 18 },
+                { wch: 18 }
+            ];
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, `Kelas ${kelasAktif}`);
+            XLSX.writeFile(wb, `Tanda_Terima_Raport_Kelas_${kelasAktif}_SMPN3_Besuki.xlsx`);
+            tampilkanToast(`File Excel Kelas ${kelasAktif} berhasil diunduh`);
+        }
+
+        // Mengunci dimensi pixel nyata logo sesuai rasio aspek aslinya sebelum rendering PDF agar tidak melebar
+        function kunciRasioLogoUntukPDF() {
+            const daftarId = ['img-logo-pemkab', 'img-logo-sekolah'];
+            const ukuranMaks = 66;
+            const backupStyle = [];
+
+            daftarId.forEach(id => {
+                const img = document.getElementById(id);
+                if (!img) return;
+                backupStyle.push({
+                    el: img,
+                    width: img.style.width,
+                    height: img.style.height
+                });
+
+                const nw = img.naturalWidth || 180;
+                const nh = img.naturalHeight || 180;
+                const rasio = nw / nh;
+
+                let targetW = ukuranMaks;
+                let targetH = ukuranMaks;
+                if (rasio > 1) {
+                    targetH = Math.round(ukuranMaks / rasio);
+                } else if (rasio < 1) {
+                    targetW = Math.round(ukuranMaks * rasio);
+                }
+
+                img.style.setProperty('width', `${targetW}px`, 'important');
+                img.style.setProperty('height', `${targetH}px`, 'important');
+            });
+
+            return () => {
+                backupStyle.forEach(item => {
+                    item.el.style.width = item.width;
+                    item.el.style.height = item.height;
+                });
+            };
+        }
+
+        // Unduh Langsung sebagai File PDF (F4 / Folio)
+        async function unduhPDF() {
+            const elemenDokumen = document.querySelector('.dokumen-kertas');
+            const namaFile = `Tanda_Terima_Raport_Kelas_${kelasAktif}_SMPN3_Besuki.pdf`;
+
+            tampilkanToast(`Membuat file PDF Kelas ${kelasAktif}...`);
+
+            let pulihkanLogo = () => {};
+            try {
+                elemenDokumen.classList.add('pdf-export-mode');
+                pulihkanLogo = kunciRasioLogoUntukPDF();
+                await new Promise(resolve => setTimeout(resolve, 150));
+
+                const opsiPdf = {
+                    margin: [8, 6, 8, 6],
+                    filename: namaFile,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: {
+                        scale: 2,
+                        useCORS: true,
+                        letterRendering: true,
+                        scrollY: 0
+                    },
+                    jsPDF: {
+                        unit: 'mm',
+                        format: [215, 330],
+                        orientation: 'portrait'
+                    },
+                    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+                };
+
+                await html2pdf().set(opsiPdf).from(elemenDokumen).save();
+                tampilkanToast(`File ${namaFile} berhasil diunduh!`);
+            } catch (err) {
+                console.error('Gagal membuat PDF:', err);
+                tampilkanToast('Mengalihkan ke jendela cetak...');
+                cetakDokumen();
+            } finally {
+                pulihkanLogo();
+                elemenDokumen.classList.remove('pdf-export-mode');
+            }
+        }
+
+        // Cetak Langsung ke Printer Browser melalui jendela cetak bersih
+        function cetakDokumen() {
+            const elemenDokumen = document.querySelector('.dokumen-kertas');
+            const judulFile = `Tanda_Terima_Raport_Kelas_${kelasAktif}_SMPN3_Besuki`;
+            const klon = elemenDokumen.cloneNode(true);
+
+            ['img-logo-pemkab', 'img-logo-sekolah'].forEach(id => {
+                const asli = document.getElementById(id);
+                const salinan = klon.querySelector(`#${id}`);
+                if (asli && salinan) {
+                    salinan.src = asli.src;
+                    const nw = asli.naturalWidth || 180;
+                    const nh = asli.naturalHeight || 180;
+                    const rasio = nw / nh;
+                    const maks = 66;
+                    const w = rasio < 1 ? Math.round(maks * rasio) : maks;
+                    const h = rasio > 1 ? Math.round(maks / rasio) : maks;
+                    salinan.style.width = `${w}px`;
+                    salinan.style.height = `${h}px`;
+                }
+            });
+
+            const jendelaPrint = window.open('', '_blank', 'width=900,height=750');
+            if (jendelaPrint) {
+                jendelaPrint.document.open();
+                jendelaPrint.document.write(`
+                    <!DOCTYPE html>
+                    <html lang="id">
+                    <head>
+                        <meta charset="UTF-8">
+                        <title>${judulFile}</title>
+                        <script src="https://cdn.tailwindcss.com"><\/script>
+                        <style>
+                            @page { size: 215mm 330mm; margin: 8mm 10mm; }
+                            body {
+                                font-family: "Times New Roman", Times, serif;
+                                background: #ffffff;
+                                color: #000000;
+                                margin: 0;
+                                padding: 0;
+                                -webkit-print-color-adjust: exact !important;
+                                print-color-adjust: exact !important;
+                            }
+                            .dokumen-kertas {
+                                width: 100% !important;
+                                max-width: 100% !important;
+                                padding: 0 !important;
+                                margin: 0 !important;
+                                box-shadow: none !important;
+                            }
+                            .garis-kop {
+                                border-bottom: 3.5px solid #000000;
+                                position: relative;
+                            }
+                            .garis-kop::after {
+                                content: "";
+                                display: block;
+                                border-bottom: 1px solid #000000;
+                                position: absolute;
+                                left: 0;
+                                right: 0;
+                                bottom: -5px;
+                            }
+                            .logo-kop-box {
+                                width: 68px !important;
+                                height: 68px !important;
+                                min-width: 68px !important;
+                                max-width: 68px !important;
+                                flex: 0 0 68px !important;
+                                display: flex !important;
+                                align-items: center !important;
+                                justify-content: center !important;
+                            }
+                            .tabel-raport {
+                                width: 100%;
+                                table-layout: fixed;
+                                border-collapse: collapse;
+                                border: 1.5px solid #000000;
+                            }
+                            .tabel-raport th, .tabel-raport td {
+                                border: 1px solid #000000 !important;
+                                color: #000000 !important;
+                                word-wrap: break-word;
+                                overflow-wrap: break-word;
+                            }
+                            .print-text-only { display: block !important; }
+                            input.screen-only-input { display: none !important; }
+                        </style>
+                    </head>
+                    <body>
+                        ${klon.outerHTML}
+                        <script>
+                            window.onload = function() {
+                                setTimeout(function() {
+                                    window.focus();
+                                    window.print();
+                                }, 450);
+                            };
+                        <\/script>
+                    </body>
+                    </html>
+                `);
+                jendelaPrint.document.close();
+            } else {
+                const judulAsli = document.title;
+                document.title = judulFile;
+                window.print();
+                document.title = judulAsli;
+            }
+        }
+
+        // Inisialisasi aplikasi saat halaman dimuat
+        window.addEventListener('DOMContentLoaded', () => {
+            const params = new URLSearchParams(window.location.search);
+            const kelasParam = normalisasiKelas(params.get('kelas'));
+            if (kelasParam) {
+                kelasAktif = kelasParam;
+                document.getElementById('input-kelas').value = kelasAktif;
+                document.getElementById('label-kelas-panel').textContent = kelasAktif;
+                document.getElementById('modal-kelas-aktif-excel').textContent = kelasAktif;
+                document.getElementById('modal-kelas-aktif-paste').textContent = kelasAktif;
+            }
+            updateDokumen(false);
+            renderTombolKelas();
+            renderTabelSiswa(false);
+        });
+    </script>
+</body>
+</html>
