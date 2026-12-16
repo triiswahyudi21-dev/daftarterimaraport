@@ -8,10 +8,10 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome untuk Ikon -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- SheetJS (xlsx) untuk Import & Export File Excel -->
+    <!-- SheetJS (xlsx) untuk Import File Excel -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <!-- html2pdf.js untuk Unduh PDF Langsung -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- ExcelJS untuk Export Excel Terformat Presisi Siap Cetak A4 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
     <!-- Google Fonts: Inter untuk UI & Times New Roman untuk Dokumen Resmi -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -121,12 +121,12 @@
         .dokumen-kertas.pdf-export-mode .tabel-raport th,
         .dokumen-kertas.pdf-export-mode .tabel-raport td {
             border: 1px solid #000000 !important;
-            padding: 4px 5px !important;
-            font-size: 10pt !important;
-        }
-        .dokumen-kertas.pdf-export-mode tr {
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
+        /* Teks Khusus Print agar Nama Panjang Membungkus Rapi Tanpa Terpotong Garis */
+        .print-text-only {
+            display: none;
+            white-space: normal;
+            word-break: break-word;
+            line-height: 1.25;
         }
 
         /* Aturan Cetak Browser (@media print - Ukuran Kertas A4) */
@@ -220,10 +220,6 @@
                 <button type="button" onclick="exportKeExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
                     <i class="fas fa-file-excel"></i>
                     <span>Export Excel</span>
-                </button>
-                <button type="button" onclick="unduhPDF()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
-                    <i class="fas fa-file-pdf"></i>
-                    <span>Unduh PDF</span>
                 </button>
                 <button type="button" onclick="cetakDokumen()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
                     <i class="fas fa-print"></i>
@@ -1327,199 +1323,11 @@
             document.getElementById('modal-import').classList.add('hidden');
         }
 
-        function switchTabImport(tab) {
-            const btnExcel = document.getElementById('tab-btn-excel');
-            const btnPaste = document.getElementById('tab-btn-paste');
-            const kontenExcel = document.getElementById('tab-konten-excel');
-            const kontenPaste = document.getElementById('tab-konten-paste');
-
-            if (tab === 'excel') {
-                btnExcel.className = 'flex-1 py-3 text-center border-b-2 border-blue-600 text-blue-700 bg-white';
-                btnPaste.className = 'flex-1 py-3 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900';
-                kontenExcel.classList.remove('hidden');
-                kontenPaste.classList.add('hidden');
-            } else {
-                btnPaste.className = 'flex-1 py-3 text-center border-b-2 border-blue-600 text-blue-700 bg-white';
-                btnExcel.className = 'flex-1 py-3 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900';
-                kontenPaste.classList.remove('hidden');
-                kontenExcel.classList.add('hidden');
-            }
-        }
-
-        // Normalisasi kode kelas (misal "7 a" -> "7A")
-        function normalisasiKelas(teksKelas) {
-            if (!teksKelas) return null;
-            const bersih = String(teksKelas).toUpperCase().replace(/[^0-9A-Z]/g, '');
+        // Normalisasi penulisan kelas (misal "7 a" atau "kelas 8d" menjadi "7A" / "8D")
+        function normalisasiKelas(teks) {
+            if (!teks) return null;
+            const bersih = String(teks).toUpperCase().replace(/[^0-9A-D]/g, '');
             return DAFTAR_KELAS.includes(bersih) ? bersih : null;
-        }
-
-        // Memasukkan array pasangan { nama, kelas } ke penyimpanan per kelas tanpa nama ganda
-        function masukkanDataTerstruktur(daftarItem, mode) {
-            const kelompok = {};
-            daftarItem.forEach(item => {
-                const klsTujuan = item.kelas || kelasAktif;
-                if (!kelompok[klsTujuan]) kelompok[klsTujuan] = [];
-                kelompok[klsTujuan].push(item.nama);
-            });
-
-            const tglDefault = getTanggalTerimaDefault();
-            let totalMasuk = 0;
-
-            Object.keys(kelompok).forEach(kls => {
-                if (mode === 'replace') {
-                    dataPerKelas[kls].siswa = [];
-                } else {
-                    dataPerKelas[kls].siswa = dataPerKelas[kls].siswa.filter(s => s.nama && s.nama.trim() !== '');
-                }
-
-                const existingSet = new Set(
-                    dataPerKelas[kls].siswa.map(s => s.nama.trim().toLowerCase())
-                );
-
-                kelompok[kls].forEach(nama => {
-                    const bersih = nama.replace(/^\d+[\.\)\-\s]+/, '').trim();
-                    if (!bersih) return;
-                    const kunci = bersih.toLowerCase();
-                    if (!existingSet.has(kunci)) {
-                        existingSet.add(kunci);
-                        dataPerKelas[kls].siswa.push({
-                            nama: bersih,
-                            tglTerima: tglDefault,
-                            tglKembali: ''
-                        });
-                        totalMasuk++;
-                    }
-                });
-            });
-
-            renderTabelSiswa();
-            return { totalMasuk, jumlahKelas: Object.keys(kelompok).length };
-        }
-
-        // Proses upload file Excel (.xlsx, .xls, .csv)
-        function handleFileExcel(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            const mode = document.querySelector('input[name="mode-import"]:checked').value;
-            const reader = new FileReader();
-
-            reader.onload = function(e) {
-                try {
-                    const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, { type: 'array' });
-                    const sheetPertama = workbook.Sheets[workbook.SheetNames[0]];
-                    const rows = XLSX.utils.sheet_to_json(sheetPertama, { header: 1, defval: '' });
-
-                    if (!rows || rows.length === 0) {
-                        tampilkanToast('File Excel kosong');
-                        return;
-                    }
-
-                    // Deteksi indeks kolom Nama dan Kelas pada baris header
-                    let idxNama = -1;
-                    let idxKelas = -1;
-                    let barisMulai = 0;
-
-                    for (let r = 0; r < Math.min(5, rows.length); r++) {
-                        const baris = rows[r].map(c => String(c).toLowerCase().trim());
-                        const cariNama = baris.findIndex(h => h.includes('nama'));
-                        if (cariNama !== -1) {
-                            idxNama = cariNama;
-                            idxKelas = baris.findIndex(h => h.includes('kelas') || h === 'kls');
-                            barisMulai = r + 1;
-                            break;
-                        }
-                    }
-
-                    // Jika tidak ada header eksplisit, tebak kolom
-                    if (idxNama === -1) {
-                        const sampel = rows[0];
-                        if (sampel.length >= 2 && /^\d+$/.test(String(sampel[0]).trim())) {
-                            idxNama = 1;
-                            if (sampel.length >= 3) idxKelas = 2;
-                        } else {
-                            idxNama = 0;
-                            if (sampel.length >= 2) idxKelas = 1;
-                        }
-                    }
-
-                    const hasilParsing = [];
-                    for (let r = barisMulai; r < rows.length; r++) {
-                        const row = rows[r];
-                        const namaVal = String(row[idxNama] || '').trim();
-                        if (!namaVal || namaVal.toLowerCase() === 'nama siswa' || namaVal.toLowerCase() === 'nama') continue;
-
-                        const klsVal = idxKelas !== -1 ? normalisasiKelas(row[idxKelas]) : null;
-                        hasilParsing.push({ nama: namaVal, kelas: klsVal });
-                    }
-
-                    if (hasilParsing.length === 0) {
-                        tampilkanToast('Tidak ada data nama siswa yang terbaca dari file Excel');
-                        return;
-                    }
-
-                    const ringkasan = masukkanDataTerstruktur(hasilParsing, mode);
-                    tutupModalImport();
-                    event.target.value = '';
-                    tampilkanToast(`Berhasil mengimpor ${ringkasan.totalMasuk} siswa (${ringkasan.jumlahKelas} kelas)`);
-                } catch (err) {
-                    console.error(err);
-                    tampilkanToast('Gagal membaca file Excel. Pastikan format file valid.');
-                }
-            };
-
-            reader.readAsArrayBuffer(file);
-        }
-
-        // Proses input copy-paste teks (1 kolom atau 2 kolom tab-separated dari Excel)
-        function prosesImportPaste() {
-            const teks = document.getElementById('textarea-paste-siswa').value.trim();
-            if (!teks) {
-                tampilkanToast('Silakan tempel daftar nama siswa terlebih dahulu');
-                return;
-            }
-
-            const mode = document.querySelector('input[name="mode-import"]:checked').value;
-            const barisList = teks.split(/\r?\n/);
-            const hasilParsing = [];
-
-            barisList.forEach(baris => {
-                const trimBaris = baris.trim();
-                if (!trimBaris) return;
-
-                if (trimBaris.includes('\t')) {
-                    const kolom = trimBaris.split('\t').map(k => k.trim());
-                    // Cek apakah kolom pertama adalah nomor urut
-                    let namaKandidat = kolom[0];
-                    let kelasKandidat = kolom[1] || '';
-                    if (/^\d+$/.test(kolom[0]) && kolom[1]) {
-                        namaKandidat = kolom[1];
-                        kelasKandidat = kolom[2] || '';
-                    }
-                    if (namaKandidat.toLowerCase().includes('nama siswa')) return;
-                    hasilParsing.push({
-                        nama: namaKandidat,
-                        kelas: normalisasiKelas(kelasKandidat)
-                    });
-                } else {
-                    if (trimBaris.toLowerCase() === 'nama siswa') return;
-                    hasilParsing.push({
-                        nama: trimBaris,
-                        kelas: null
-                    });
-                }
-            });
-
-            if (hasilParsing.length === 0) {
-                tampilkanToast('Tidak ada nama siswa valid yang ditemukan');
-                return;
-            }
-
-            const ringkasan = masukkanDataTerstruktur(hasilParsing, mode);
-            document.getElementById('textarea-paste-siswa').value = '';
-            tutupModalImport();
-            tampilkanToast(`Berhasil memproses ${ringkasan.totalMasuk} siswa`);
         }
 
         // Modal Import Excel & Paste Wali Kelas
@@ -1551,29 +1359,44 @@
             }
         }
 
-        // Terapkan hasil parsing daftar wali kelas ke penyimpanan masing-masing kelas
-        function terapkanDataWali(daftarWali) {
-            let jumlahTerupdate = 0;
-            daftarWali.forEach(item => {
-                const kls = item.kelas || kelasAktif;
-                if (!dataPerKelas[kls]) return;
-                if (item.nama) {
-                    dataPerKelas[kls].waliNama = item.nama.trim();
-                    if (item.nip !== undefined) {
-                        dataPerKelas[kls].waliNip = String(item.nip).trim();
-                    }
-                    jumlahTerupdate++;
-                }
-            });
+        function switchTabImport(tab) {
+            const btnExcel = document.getElementById('tab-btn-excel');
+            const btnPaste = document.getElementById('tab-btn-paste');
+            const kontenExcel = document.getElementById('tab-konten-excel');
+            const kontenPaste = document.getElementById('tab-konten-paste');
 
-            // Perbarui form dan pratinjau jika kelas aktif ikut terupdate
-            document.getElementById('input-wali-nama').value = dataPerKelas[kelasAktif].waliNama || '';
-            document.getElementById('input-wali-nip').value = dataPerKelas[kelasAktif].waliNip || '';
-            updateDokumen(true);
-            return jumlahTerupdate;
+            if (tab === 'excel') {
+                btnExcel.className = 'flex-1 py-3 text-center border-b-2 border-blue-600 text-blue-700 bg-white';
+                btnPaste.className = 'flex-1 py-3 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900';
+                kontenExcel.classList.remove('hidden');
+                kontenPaste.classList.add('hidden');
+            } else {
+                btnPaste.className = 'flex-1 py-3 text-center border-b-2 border-blue-600 text-blue-700 bg-white';
+                btnExcel.className = 'flex-1 py-3 text-center border-b-2 border-transparent text-slate-600 hover:text-slate-900';
+                kontenPaste.classList.remove('hidden');
+                kontenExcel.classList.add('hidden');
+            }
         }
 
-        // Upload & baca file Excel Wali Kelas
+        // Unduh template Excel contoh untuk daftar Wali Kelas (7A - 9D)
+        function unduhTemplateWaliExcel() {
+            const rows = [['Kelas', 'Nama Wali Kelas', 'NIP']];
+            DAFTAR_KELAS.forEach(kls => {
+                rows.push([
+                    kls,
+                    dataPerKelas[kls].waliNama || '',
+                    dataPerKelas[kls].waliNip || ''
+                ]);
+            });
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            ws['!cols'] = [{ wch: 10 }, { wch: 35 }, { wch: 26 }];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Wali_Kelas');
+            XLSX.writeFile(wb, 'Template_Wali_Kelas_SMPN3_Besuki.xlsx');
+            tampilkanToast('Template Excel Wali Kelas diunduh');
+        }
+
+        // Proses upload Excel Wali Kelas
         function handleFileWaliExcel(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -1583,52 +1406,51 @@
                 try {
                     const data = new Uint8Array(e.target.result);
                     const workbook = XLSX.read(data, { type: 'array' });
-                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
-                    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+                    const sheetPertama = workbook.Sheets[workbook.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(sheetPertama, { header: 1, defval: '' });
 
-                    let idxKelas = -1;
-                    let idxNama = -1;
-                    let idxNip = -1;
-                    let barisMulai = 0;
+                    let idxKelas = 0;
+                    let idxNama = 1;
+                    let idxNip = 2;
+                    let mulai = 0;
 
                     for (let r = 0; r < Math.min(5, rows.length); r++) {
-                        const baris = rows[r].map(c => String(c).toLowerCase().trim());
-                        const cariNama = baris.findIndex(h => h.includes('nama') || h.includes('wali'));
-                        const cariKelas = baris.findIndex(h => h.includes('kelas') || h === 'kls');
-                        if (cariNama !== -1 || cariKelas !== -1) {
-                            idxKelas = cariKelas;
-                            idxNama = cariNama !== -1 ? cariNama : (cariKelas === 0 ? 1 : 0);
-                            idxNip = baris.findIndex(h => h.includes('nip'));
-                            barisMulai = r + 1;
+                        const hdr = rows[r].map(c => String(c).toLowerCase().trim());
+                        const cariNama = hdr.findIndex(h => h.includes('nama') || h.includes('wali'));
+                        if (cariNama !== -1) {
+                            idxNama = cariNama;
+                            const cariKls = hdr.findIndex(h => h.includes('kelas') || h === 'kls');
+                            const cariNip = hdr.findIndex(h => h.includes('nip'));
+                            if (cariKls !== -1) idxKelas = cariKls;
+                            if (cariNip !== -1) idxNip = cariNip;
+                            mulai = r + 1;
                             break;
                         }
                     }
 
-                    if (idxNama === -1) {
-                        idxKelas = 0;
-                        idxNama = 1;
-                        idxNip = 2;
-                    }
-
-                    const hasil = [];
-                    for (let r = barisMulai; r < rows.length; r++) {
+                    let jumlahDiperbarui = 0;
+                    for (let r = mulai; r < rows.length; r++) {
                         const row = rows[r];
-                        const klsVal = idxKelas !== -1 ? normalisasiKelas(row[idxKelas]) : kelasAktif;
-                        const namaVal = String(row[idxNama] || '').trim();
-                        const nipVal = idxNip !== -1 ? String(row[idxNip] || '').trim() : '';
-                        if (!namaVal || namaVal.toLowerCase().includes('nama wali')) continue;
-                        hasil.push({ kelas: klsVal, nama: namaVal, nip: nipVal });
+                        const kls = normalisasiKelas(row[idxKelas]);
+                        const nama = String(row[idxNama] || '').trim();
+                        const nip = String(row[idxNip] || '').trim();
+
+                        if (kls && nama && !nama.toLowerCase().includes('nama wali')) {
+                            dataPerKelas[kls].waliNama = nama;
+                            dataPerKelas[kls].waliNip = nip;
+                            jumlahDiperbarui++;
+                        }
                     }
 
-                    if (hasil.length === 0) {
-                        tampilkanToast('Tidak ada data wali kelas yang terbaca');
+                    if (jumlahDiperbarui === 0) {
+                        tampilkanToast('Tidak ditemukan data Wali Kelas yang valid pada file Excel');
                         return;
                     }
 
-                    const jml = terapkanDataWali(hasil);
+                    updateDokumen();
                     tutupModalWali();
                     event.target.value = '';
-                    tampilkanToast(`Berhasil mengimpor ${jml} data Wali Kelas`);
+                    tampilkanToast(`Berhasil memperbarui data Wali Kelas untuk ${jumlahDiperbarui} kelas`);
                 } catch (err) {
                     console.error(err);
                     tampilkanToast('Gagal membaca file Excel Wali Kelas');
@@ -1637,228 +1459,509 @@
             reader.readAsArrayBuffer(file);
         }
 
-        // Proses Copy-Paste daftar Wali Kelas
+        // Proses copy-paste data Wali Kelas
         function prosesImportWaliPaste() {
             const teks = document.getElementById('textarea-paste-wali').value.trim();
             if (!teks) {
-                tampilkanToast('Silakan tempel data wali kelas terlebih dahulu');
+                tampilkanToast('Silakan tempel data Wali Kelas terlebih dahulu');
                 return;
             }
 
-            const barisList = teks.split(/\r?\n/);
-            const hasil = [];
+            const barisList = teks.split(/\r?\n/).map(b => b.trim()).filter(Boolean);
+            let jumlahDiperbarui = 0;
 
             barisList.forEach(baris => {
-                const trimBaris = baris.trim();
-                if (!trimBaris) return;
-
-                if (trimBaris.includes('\t') || trimBaris.includes(';')) {
-                    const pemisah = trimBaris.includes('\t') ? '\t' : ';';
-                    const kolom = trimBaris.split(pemisah).map(k => k.trim());
-                    const klsCek = normalisasiKelas(kolom[0]);
-
-                    if (klsCek && kolom[1]) {
-                        hasil.push({ kelas: klsCek, nama: kolom[1], nip: kolom[2] || '' });
-                    } else if (kolom[0] && !kolom[0].toLowerCase().includes('kelas')) {
-                        const klsKedua = normalisasiKelas(kolom[1]);
-                        if (klsKedua) {
-                            hasil.push({ kelas: klsKedua, nama: kolom[0], nip: kolom[2] || '' });
-                        } else {
-                            hasil.push({ kelas: kelasAktif, nama: kolom[0], nip: kolom[1] || '' });
-                        }
+                const pemisah = baris.includes('\t') ? '\t' : (baris.includes(';') ? ';' : null);
+                if (pemisah) {
+                    const bagian = baris.split(pemisah).map(b => b.trim());
+                    const kls = normalisasiKelas(bagian[0]);
+                    if (kls && bagian[1]) {
+                        dataPerKelas[kls].waliNama = bagian[1];
+                        dataPerKelas[kls].waliNip = bagian[2] || '';
+                        jumlahDiperbarui++;
                     }
-                } else {
-                    if (trimBaris.toLowerCase().includes('nama wali')) return;
-                    hasil.push({ kelas: kelasAktif, nama: trimBaris });
+                } else if (barisList.length === 1) {
+                    // Jika hanya menempel 1 baris nama tanpa kode kelas, terapkan ke kelas aktif
+                    dataPerKelas[kelasAktif].waliNama = baris;
+                    jumlahDiperbarui++;
                 }
             });
 
-            if (hasil.length === 0) {
-                tampilkanToast('Format teks wali kelas tidak dikenali');
+            if (jumlahDiperbarui === 0) {
+                tampilkanToast('Format tidak dikenali. Gunakan format: Kelas [Tab] Nama Wali [Tab] NIP');
                 return;
             }
 
-            const jml = terapkanDataWali(hasil);
             document.getElementById('textarea-paste-wali').value = '';
+            updateDokumen();
             tutupModalWali();
-            tampilkanToast(`Berhasil memperbarui ${jml} data Wali Kelas`);
+            tampilkanToast(`Data Wali Kelas berhasil diterapkan (${jumlahDiperbarui} kelas)`);
         }
 
-        // Unduh contoh template Excel Wali Kelas
-        function unduhTemplateWaliExcel() {
-            const dataTemplate = [
-                ['Kelas', 'Nama Wali Kelas', 'NIP'],
-                ['7A', 'Drs. Ahmad Fauzi, M.Pd.', '19780512 200501 1 008'],
-                ['7B', 'Siti Nurhaliza, S.Pd.', '19850314 201001 2 015'],
-                ['8D', 'Bambang Sutrisno, S.Pd.', '19800817 200801 1 012']
-            ];
-            const ws = XLSX.utils.aoa_to_sheet(dataTemplate);
-            ws['!cols'] = [{ wch: 10 }, { wch: 32 }, { wch: 26 }];
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Wali Kelas');
-            XLSX.writeFile(wb, 'Template_Wali_Kelas_SMPN3_Besuki.xlsx');
-        }
-
-        // Unduh contoh template file Excel (.xlsx)
+        // Unduh contoh template Excel daftar siswa
         function unduhTemplateExcel() {
-            const dataTemplate = [
+            const rows = [
                 ['No', 'Nama Siswa', 'Kelas'],
-                [1, 'Achmad Maulana', '7A'],
-                [2, 'Aisyah Putri Ramadhani', '7A'],
-                [3, 'Budi Santoso', '7B'],
-                [4, 'Citra Ayu Lestari', '7B']
+                [1, 'Nama Lengkap Siswa 1', kelasAktif],
+                [2, 'Nama Lengkap Siswa 2', kelasAktif]
             ];
-            const ws = XLSX.utils.aoa_to_sheet(dataTemplate);
-            ws['!cols'] = [{ wch: 6 }, { wch: 32 }, { wch: 10 }];
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            ws['!cols'] = [{ wch: 6 }, { wch: 36 }, { wch: 10 }];
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Template Siswa');
-            XLSX.writeFile(wb, 'Template_Daftar_Siswa_SMPN3_Besuki.xlsx');
+            XLSX.utils.book_append_sheet(wb, ws, 'Daftar_Siswa');
+            XLSX.writeFile(wb, `Template_Siswa_${kelasAktif}_SMPN3_Besuki.xlsx`);
+            tampilkanToast('Contoh template Excel siswa diunduh');
         }
 
-        // Export dokumen aktif ke file Excel (.xlsx)
-        function exportKeExcel() {
-            const pemkab = document.getElementById('input-pemkab').value.trim();
-            const sekolah = document.getElementById('input-sekolah').value.trim();
+        // Proses upload file Excel daftar siswa
+        function handleFileExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const mode = document.querySelector('input[name="mode-import"]:checked')?.value || 'replace';
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheetPertama = workbook.Sheets[workbook.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(sheetPertama, { header: 1, defval: '' });
+
+                    let idxNama = -1;
+                    let idxKelas = -1;
+                    let mulai = 0;
+
+                    for (let r = 0; r < Math.min(5, rows.length); r++) {
+                        const hdr = rows[r].map(c => String(c).toLowerCase().trim());
+                        const cariNama = hdr.findIndex(h => h.includes('nama'));
+                        if (cariNama !== -1) {
+                            idxNama = cariNama;
+                            idxKelas = hdr.findIndex(h => h.includes('kelas') || h === 'kls');
+                            mulai = r + 1;
+                            break;
+                        }
+                    }
+
+                    if (idxNama === -1) {
+                        const sampel = rows[0] || [];
+                        idxNama = sampel.length >= 2 && !isNaN(Number(sampel[0])) ? 1 : 0;
+                        if (sampel.length >= 3) idxKelas = 2;
+                    }
+
+                    const entriBaruPerKelas = {};
+                    for (let r = mulai; r < rows.length; r++) {
+                        const row = rows[r];
+                        const nama = String(row[idxNama] || '').trim();
+                        if (!nama || nama.toLowerCase() === 'nama' || nama.toLowerCase() === 'nama siswa') continue;
+
+                        const klsTarget = (idxKelas !== -1 ? normalisasiKelas(row[idxKelas]) : null) || kelasAktif;
+                        if (!entriBaruPerKelas[klsTarget]) entriBaruPerKelas[klsTarget] = [];
+                        entriBaruPerKelas[klsTarget].push(nama);
+                    }
+
+                    let totalMasuk = 0;
+                    const tglDefault = getTanggalTerimaDefault();
+
+                    Object.keys(entriBaruPerKelas).forEach(kls => {
+                        const dasar = mode === 'append'
+                            ? dataPerKelas[kls].siswa.filter(s => s.nama && s.nama.trim() !== '')
+                            : [];
+                        const sudahAda = new Set(dasar.map(s => s.nama.trim().toLowerCase()));
+
+                        entriBaruPerKelas[kls].forEach(nama => {
+                            const kunci = nama.toLowerCase();
+                            if (!sudahAda.has(kunci)) {
+                                sudahAda.add(kunci);
+                                dasar.push({ nama, tglTerima: tglDefault, tglKembali: '' });
+                                totalMasuk++;
+                            }
+                        });
+                        dataPerKelas[kls].siswa = dasar;
+                    });
+
+                    if (totalMasuk === 0) {
+                        tampilkanToast('Tidak ada data siswa baru yang valid pada file Excel');
+                        return;
+                    }
+
+                    renderTabelSiswa();
+                    tutupModalImport();
+                    event.target.value = '';
+                    tampilkanToast(`Berhasil mengimpor ${totalMasuk} siswa dari Excel`);
+                } catch (err) {
+                    console.error(err);
+                    tampilkanToast('Gagal membaca file Excel daftar siswa');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Proses copy-paste daftar siswa
+        function prosesImportPaste() {
+            const teks = document.getElementById('textarea-paste-siswa').value.trim();
+            if (!teks) {
+                tampilkanToast('Silakan tempel daftar nama siswa terlebih dahulu');
+                return;
+            }
+
+            const mode = document.querySelector('input[name="mode-import"]:checked')?.value || 'replace';
+            const barisList = teks.split(/\r?\n/).map(b => b.trim()).filter(Boolean);
+            const entriBaruPerKelas = {};
+
+            barisList.forEach(baris => {
+                const bagian = baris.includes('\t') ? baris.split('\t').map(b => b.trim()) : [baris];
+                let nama = bagian[0] || '';
+                nama = nama.replace(/^\d+[\.\)\-\s]+/, '').trim();
+                if (!nama || nama.toLowerCase() === 'nama siswa' || nama.toLowerCase() === 'nama') return;
+
+                const klsTarget = (bagian[1] ? normalisasiKelas(bagian[1]) : null) || kelasAktif;
+                if (!entriBaruPerKelas[klsTarget]) entriBaruPerKelas[klsTarget] = [];
+                entriBaruPerKelas[klsTarget].push(nama);
+            });
+
+            let totalMasuk = 0;
+            const tglDefault = getTanggalTerimaDefault();
+
+            Object.keys(entriBaruPerKelas).forEach(kls => {
+                const dasar = mode === 'append'
+                    ? dataPerKelas[kls].siswa.filter(s => s.nama && s.nama.trim() !== '')
+                    : [];
+                const sudahAda = new Set(dasar.map(s => s.nama.trim().toLowerCase()));
+
+                entriBaruPerKelas[kls].forEach(nama => {
+                    const kunci = nama.toLowerCase();
+                    if (!sudahAda.has(kunci)) {
+                        sudahAda.add(kunci);
+                        dasar.push({ nama, tglTerima: tglDefault, tglKembali: '' });
+                        totalMasuk++;
+                    }
+                });
+                dataPerKelas[kls].siswa = dasar;
+            });
+
+            if (totalMasuk === 0) {
+                tampilkanToast('Tidak ada nama siswa baru yang dapat ditambahkan');
+                return;
+            }
+
+            document.getElementById('textarea-paste-siswa').value = '';
+            renderTabelSiswa();
+            tutupModalImport();
+            tampilkanToast(`Berhasil menambahkan ${totalMasuk} siswa`);
+        }
+
+        // Export dokumen aktif ke file Excel (.xlsx) dengan format presisi siap cetak A4
+        async function exportKeExcel() {
+            tampilkanToast(`Menyiapkan file Excel siap cetak Kelas ${kelasAktif}...`);
+
+            const pemkab = (document.getElementById('input-pemkab').value.trim() || 'PEMERINTAH KABUPATEN SITUBONDO').toUpperCase();
+            const sekolah = (document.getElementById('input-sekolah').value.trim() || 'SMP NEGERI 3 BESUKI').toUpperCase();
             const alamat = document.getElementById('input-alamat').value.trim();
             const laman = document.getElementById('input-laman').value.trim();
             const email = document.getElementById('input-email').value.trim();
-            const semester = document.getElementById('input-semester').value.trim();
-            const tahunPelajaran = document.getElementById('input-tahun-pelajaran').value.trim();
+            const semester = document.getElementById('input-semester').value.trim() || 'Ganjil';
+            const tahunPelajaran = document.getElementById('input-tahun-pelajaran').value.trim() || '2026/2027';
             const waliNama = document.getElementById('input-wali-nama').value.trim() || '........................................................';
             const waliNip = document.getElementById('input-wali-nip').value.trim() || '................................................';
-            const tempatTgl = document.getElementById('input-tempat-tanggal').value.trim();
+            const tempatTgl = document.getElementById('input-tempat-tanggal').value.trim() || 'Besuki, ..............................';
             const kepsekNama = document.getElementById('input-kepsek-nama').value.trim() || '........................................................';
             const kepsekNip = document.getElementById('input-kepsek-nip').value.trim() || '................................................';
 
-            const aoa = [
-                [pemkab],
-                [sekolah],
-                [`${alamat} laman: ${laman} e-mail: ${email}`],
-                [],
-                ['DAFTAR TANDA TERIMA DAN PENGEMBALIAN RAPORT SISWA'],
-                [],
-                ['Nama Wali Kelas', `: ${waliNama}`],
-                ['Kelas', `: ${kelasAktif}`],
-                ['Semester', `: ${semester}`],
-                ['Tahun Pelajaran', `: ${tahunPelajaran}`],
-                [],
-                ['No', 'Nama Siswa', 'Tanggal Terima', 'Tanda Tangan', 'Tanggal Kembali', 'Tanda Tangan']
-            ];
-
-            const daftar = dataPerKelas[kelasAktif].siswa;
-            daftar.forEach((s, idx) => {
-                const no = idx + 1;
-                const ttd = no % 2 === 1 ? `${no}............` : `        ${no}............`;
-                aoa.push([no, s.nama || '', s.tglTerima || '', ttd, s.tglKembali || '', ttd]);
-            });
-
-            aoa.push([]);
-            aoa.push(['Mengetahui,', '', '', '', tempatTgl]);
-            aoa.push(['Kepala Sekolah', '', '', '', `Wali Kelas ${kelasAktif}`]);
-            aoa.push([]);
-            aoa.push([]);
-            aoa.push([]);
-            aoa.push([kepsekNama, '', '', '', waliNama]);
-            aoa.push([`NIP. ${kepsekNip}`, '', '', '', `NIP. ${waliNip}`]);
-
-            const ws = XLSX.utils.aoa_to_sheet(aoa);
-            ws['!cols'] = [
-                { wch: 6 },
-                { wch: 34 },
-                { wch: 18 },
-                { wch: 18 },
-                { wch: 18 },
-                { wch: 18 }
-            ];
-
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, `Kelas ${kelasAktif}`);
-            XLSX.writeFile(wb, `Tanda_Terima_Raport_Kelas_${kelasAktif}_SMPN3_Besuki.xlsx`);
-            tampilkanToast(`File Excel Kelas ${kelasAktif} berhasil diunduh`);
-        }
-
-        // Mengunci dimensi pixel nyata logo sesuai rasio aspek aslinya sebelum rendering PDF agar tidak melebar
-        function kunciRasioLogoUntukPDF() {
-            const daftarId = ['img-logo-pemkab', 'img-logo-sekolah'];
-            const ukuranMaks = 66;
-            const backupStyle = [];
-
-            daftarId.forEach(id => {
-                const img = document.getElementById(id);
-                if (!img) return;
-                backupStyle.push({
-                    el: img,
-                    width: img.style.width,
-                    height: img.style.height
+            try {
+                const workbook = new ExcelJS.Workbook();
+                const sheet = workbook.addWorksheet(`Kelas ${kelasAktif}`, {
+                    pageSetup: {
+                        paperSize: 9, // A4
+                        orientation: 'portrait',
+                        fitToPage: true,
+                        fitToWidth: 1,
+                        fitToHeight: 0,
+                        horizontalCentered: true,
+                        margins: {
+                            left: 0.4,
+                            right: 0.4,
+                            top: 0.4,
+                            bottom: 0.4,
+                            header: 0.2,
+                            footer: 0.2
+                        }
+                    },
+                    views: [{ showGridLines: false }]
                 });
 
-                const nw = img.naturalWidth || 180;
-                const nh = img.naturalHeight || 180;
-                const rasio = nw / nh;
+                // Atur lebar 6 kolom utama agar proporsional dengan A4 Portrait
+                sheet.columns = [
+                    { key: 'no', width: 5.5 },
+                    { key: 'nama', width: 34 },
+                    { key: 'tglTerima', width: 16.5 },
+                    { key: 'ttdTerima', width: 16.5 },
+                    { key: 'tglKembali', width: 16.5 },
+                    { key: 'ttdKembali', width: 16.5 }
+                ];
 
-                let targetW = ukuranMaks;
-                let targetH = ukuranMaks;
-                if (rasio > 1) {
-                    targetH = Math.round(ukuranMaks / rasio);
-                } else if (rasio < 1) {
-                    targetW = Math.round(ukuranMaks * rasio);
+                const fontKop1 = { name: 'Times New Roman', size: 13, bold: false };
+                const fontKop2 = { name: 'Times New Roman', size: 16, bold: true };
+                const fontKop3 = { name: 'Times New Roman', size: 10.5, bold: false };
+                const fontKop4 = { name: 'Times New Roman', size: 10.5, italic: true };
+                const fontJudul = { name: 'Times New Roman', size: 12.5, bold: true };
+                const fontIdentitas = { name: 'Times New Roman', size: 11, bold: false };
+                const fontIdentitasBold = { name: 'Times New Roman', size: 11, bold: true };
+                const fontTh = { name: 'Times New Roman', size: 10.5, bold: true };
+                const fontTd = { name: 'Times New Roman', size: 10.5, bold: false };
+                const fontTtd = { name: 'Times New Roman', size: 11, bold: false };
+                const fontTtdNama = { name: 'Times New Roman', size: 11, bold: true, underline: true };
+
+                // Sisipkan Logo Pemkab (Kiri) & Logo Sekolah (Kanan) jika tersedia dalam format data URL
+                const sisipkanLogoExcel = (imgId, colStart, colEnd) => {
+                    const imgEl = document.getElementById(imgId);
+                    if (!imgEl || !imgEl.src || !imgEl.src.startsWith('data:image/')) return;
+                    const matchExt = imgEl.src.match(/^data:image\/(png|jpeg|jpg)/i);
+                    const ext = matchExt ? (matchExt[1].toLowerCase() === 'jpg' ? 'jpeg' : matchExt[1].toLowerCase()) : 'png';
+                    const imageId = workbook.addImage({
+                        base64: imgEl.src,
+                        extension: ext
+                    });
+                    sheet.addImage(imageId, {
+                        tl: { col: colStart, row: 0.15 },
+                        br: { col: colEnd, row: 3.85 },
+                        editAs: 'oneCell'
+                    });
+                };
+                sisipkanLogoExcel('img-logo-pemkab', 0.1, 1.35);
+                sisipkanLogoExcel('img-logo-sekolah', 5.15, 5.95);
+
+                // Baris 1-4: Kop Surat
+                sheet.mergeCells('A1:F1');
+                sheet.getCell('A1').value = pemkab;
+                sheet.getCell('A1').font = fontKop1;
+                sheet.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+                sheet.getRow(1).height = 19;
+
+                sheet.mergeCells('A2:F2');
+                sheet.getCell('A2').value = sekolah;
+                sheet.getCell('A2').font = fontKop2;
+                sheet.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
+                sheet.getRow(2).height = 23;
+
+                sheet.mergeCells('A3:F3');
+                sheet.getCell('A3').value = alamat;
+                sheet.getCell('A3').font = fontKop3;
+                sheet.getCell('A3').alignment = { horizontal: 'center', vertical: 'middle' };
+                sheet.getRow(3).height = 16;
+
+                sheet.mergeCells('A4:F4');
+                sheet.getCell('A4').value = {
+                    richText: [
+                        { text: 'laman: ', font: fontKop4 },
+                        { text: laman, font: { name: 'Times New Roman', size: 10.5, italic: true, color: { argb: 'FF1D4ED8' } } },
+                        { text: '   e-mail: ', font: fontKop4 },
+                        { text: email, font: { name: 'Times New Roman', size: 10.5, italic: true, color: { argb: 'FF1D4ED8' } } }
+                    ]
+                };
+                sheet.getCell('A4').alignment = { horizontal: 'center', vertical: 'middle' };
+                sheet.getRow(4).height = 18;
+
+                // Garis ganda kop surat di bawah baris 4
+                for (let c = 1; c <= 6; c++) {
+                    sheet.getCell(4, c).border = {
+                        bottom: { style: 'double', color: { argb: 'FF000000' } }
+                    };
                 }
 
-                img.style.setProperty('width', `${targetW}px`, 'important');
-                img.style.setProperty('height', `${targetH}px`, 'important');
-            });
+                // Baris 5: Spasi
+                sheet.getRow(5).height = 10;
 
-            return () => {
-                backupStyle.forEach(item => {
-                    item.el.style.width = item.width;
-                    item.el.style.height = item.height;
+                // Baris 6: Judul Dokumen
+                sheet.mergeCells('A6:F6');
+                sheet.getCell('A6').value = 'DAFTAR TANDA TERIMA DAN PENGEMBALIAN RAPORT SISWA';
+                sheet.getCell('A6').font = fontJudul;
+                sheet.getCell('A6').alignment = { horizontal: 'center', vertical: 'middle' };
+                sheet.getRow(6).height = 22;
+
+                // Baris 7: Spasi
+                sheet.getRow(7).height = 8;
+
+                // Baris 8-11: Identitas Wali Kelas, Kelas, Semester, Tahun Pelajaran
+                const barisIdentitas = [
+                    { label: 'Nama Wali Kelas', nilai: `: ${waliNama}`, bold: true },
+                    { label: 'Kelas', nilai: `: ${kelasAktif}`, bold: true },
+                    { label: 'Semester', nilai: `: ${semester}`, bold: false },
+                    { label: 'Tahun Pelajaran', nilai: `: ${tahunPelajaran}`, bold: false }
+                ];
+
+                barisIdentitas.forEach((item, idx) => {
+                    const r = 8 + idx;
+                    sheet.mergeCells(`A${r}:B${r}`);
+                    sheet.mergeCells(`C${r}:F${r}`);
+                    sheet.getCell(`A${r}`).value = item.label;
+                    sheet.getCell(`A${r}`).font = fontIdentitas;
+                    sheet.getCell(`A${r}`).alignment = { horizontal: 'left', vertical: 'middle' };
+
+                    sheet.getCell(`C${r}`).value = item.nilai;
+                    sheet.getCell(`C${r}`).font = item.bold ? fontIdentitasBold : fontIdentitas;
+                    sheet.getCell(`C${r}`).alignment = { horizontal: 'left', vertical: 'middle' };
+                    sheet.getRow(r).height = 18;
                 });
-            };
-        }
 
-        // Unduh Langsung sebagai File PDF (Ukuran Kertas A4)
-        async function unduhPDF() {
-            const elemenDokumen = document.querySelector('.dokumen-kertas');
-            const namaFile = `Tanda_Terima_Raport_Kelas_${kelasAktif}_SMPN3_Besuki.pdf`;
+                // Baris 12: Spasi sebelum tabel
+                sheet.getRow(12).height = 8;
 
-            tampilkanToast(`Membuat file PDF A4 Kelas ${kelasAktif}...`);
+                // Baris 13-14: Header Tabel Utama
+                sheet.mergeCells('A13:A14');
+                sheet.mergeCells('B13:B14');
+                sheet.mergeCells('C13:D13');
+                sheet.mergeCells('E13:F13');
 
-            let pulihkanLogo = () => {};
-            try {
-                elemenDokumen.classList.add('pdf-export-mode');
-                pulihkanLogo = kunciRasioLogoUntukPDF();
-                await new Promise(resolve => setTimeout(resolve, 200));
+                sheet.getCell('A13').value = 'No';
+                sheet.getCell('B13').value = 'Nama Siswa';
+                sheet.getCell('C13').value = 'Penyerahan Raport';
+                sheet.getCell('E13').value = 'Pengembalian Raport';
+                sheet.getCell('C14').value = 'Tanggal Terima';
+                sheet.getCell('D14').value = 'Tanda Tangan';
+                sheet.getCell('E14').value = 'Tanggal Kembali';
+                sheet.getCell('F14').value = 'Tanda Tangan';
 
-                const opsiPdf = {
-                    margin: [8, 9, 8, 9],
-                    filename: namaFile,
-                    image: { type: 'jpeg', quality: 0.98 },
-                    html2canvas: {
-                        scale: 2,
-                        useCORS: true,
-                        allowTaint: true,
-                        letterRendering: true,
-                        scrollX: 0,
-                        scrollY: 0,
-                        windowWidth: 900
-                    },
-                    jsPDF: {
-                        unit: 'mm',
-                        format: 'a4',
-                        orientation: 'portrait'
-                    },
-                    pagebreak: { mode: ['css', 'legacy'] }
+                sheet.getRow(13).height = 20;
+                sheet.getRow(14).height = 20;
+
+                const borderTipis = {
+                    top: { style: 'thin', color: { argb: 'FF000000' } },
+                    left: { style: 'thin', color: { argb: 'FF000000' } },
+                    bottom: { style: 'thin', color: { argb: 'FF000000' } },
+                    right: { style: 'thin', color: { argb: 'FF000000' } }
                 };
 
-                await html2pdf().set(opsiPdf).from(elemenDokumen).save();
-                tampilkanToast(`File ${namaFile} (A4) berhasil diunduh!`);
+                for (let r = 13; r <= 14; r++) {
+                    for (let c = 1; c <= 6; c++) {
+                        const cell = sheet.getCell(r, c);
+                        cell.font = fontTh;
+                        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                        cell.fill = {
+                            type: 'pattern',
+                            pattern: 'solid',
+                            fgColor: { argb: 'FFF8FAFC' }
+                        };
+                        cell.border = {
+                            top: r === 13 ? { style: 'medium', color: { argb: 'FF000000' } } : borderTipis.top,
+                            bottom: r === 14 ? { style: 'medium', color: { argb: 'FF000000' } } : borderTipis.bottom,
+                            left: c === 1 ? { style: 'medium', color: { argb: 'FF000000' } } : borderTipis.left,
+                            right: c === 6 ? { style: 'medium', color: { argb: 'FF000000' } } : borderTipis.right
+                        };
+                    }
+                }
+
+                // Baris Data Siswa
+                const daftar = dataPerKelas[kelasAktif].siswa;
+                let barisSekarang = 15;
+
+                daftar.forEach((s, idx) => {
+                    const no = idx + 1;
+                    const namaSiswa = s.nama || '';
+                    const isGanjil = no % 2 === 1;
+                    const teksTtd = isGanjil ? ` ${no}............` : `${no}............`;
+
+                    const row = sheet.getRow(barisSekarang);
+                    row.getCell(1).value = no;
+                    row.getCell(2).value = namaSiswa;
+                    row.getCell(3).value = s.tglTerima || '';
+                    row.getCell(4).value = teksTtd;
+                    row.getCell(5).value = s.tglKembali || '';
+                    row.getCell(6).value = teksTtd;
+
+                    // Tinggi baris otomatis menyesuaikan jika nama panjang
+                    const estimasiBarisNama = Math.max(1, Math.ceil(namaSiswa.length / 32));
+                    row.height = Math.max(21, estimasiBarisNama * 16);
+
+                    for (let c = 1; c <= 6; c++) {
+                        const cell = row.getCell(c);
+                        cell.font = (c === 4 || c === 6)
+                            ? { name: 'Times New Roman', size: 9.5, color: { argb: 'FF334155' } }
+                            : fontTd;
+
+                        if (c === 1 || c === 3 || c === 5) {
+                            cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                        } else if (c === 2) {
+                            cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true, indent: 1 };
+                        } else {
+                            cell.alignment = {
+                                horizontal: isGanjil ? 'left' : 'center',
+                                vertical: 'middle'
+                            };
+                        }
+
+                        const isLastRow = idx === daftar.length - 1;
+                        cell.border = {
+                            top: borderTipis.top,
+                            bottom: isLastRow ? { style: 'medium', color: { argb: 'FF000000' } } : borderTipis.bottom,
+                            left: c === 1 ? { style: 'medium', color: { argb: 'FF000000' } } : borderTipis.left,
+                            right: c === 6 ? { style: 'medium', color: { argb: 'FF000000' } } : borderTipis.right
+                        };
+                    }
+                    barisSekarang++;
+                });
+
+                // Spasi sebelum blok tanda tangan
+                sheet.getRow(barisSekarang).height = 14;
+                barisSekarang++;
+
+                // Blok Pengesahan Sejajar (Kiri: Kepala Sekolah di kolom B-C, Kanan: Wali Kelas di kolom E-F)
+                const rTtd1 = barisSekarang;
+                sheet.mergeCells(`B${rTtd1}:C${rTtd1}`);
+                sheet.mergeCells(`E${rTtd1}:F${rTtd1}`);
+                sheet.getCell(`B${rTtd1}`).value = 'Mengetahui,';
+                sheet.getCell(`E${rTtd1}`).value = tempatTgl;
+                sheet.getCell(`B${rTtd1}`).font = fontTtd;
+                sheet.getCell(`E${rTtd1}`).font = fontTtd;
+                sheet.getRow(rTtd1).height = 18;
+
+                const rTtd2 = barisSekarang + 1;
+                sheet.mergeCells(`B${rTtd2}:C${rTtd2}`);
+                sheet.mergeCells(`E${rTtd2}:F${rTtd2}`);
+                sheet.getCell(`B${rTtd2}`).value = 'Kepala Sekolah';
+                sheet.getCell(`E${rTtd2}`).value = `Wali Kelas ${kelasAktif}`;
+                sheet.getCell(`B${rTtd2}`).font = fontTtd;
+                sheet.getCell(`E${rTtd2}`).font = fontTtd;
+                sheet.getRow(rTtd2).height = 18;
+
+                // Ruang kosong tanda tangan
+                sheet.getRow(barisSekarang + 2).height = 46;
+
+                const rTtd3 = barisSekarang + 3;
+                sheet.mergeCells(`B${rTtd3}:C${rTtd3}`);
+                sheet.mergeCells(`E${rTtd3}:F${rTtd3}`);
+                sheet.getCell(`B${rTtd3}`).value = kepsekNama;
+                sheet.getCell(`E${rTtd3}`).value = waliNama;
+                sheet.getCell(`B${rTtd3}`).font = fontTtdNama;
+                sheet.getCell(`E${rTtd3}`).font = fontTtdNama;
+                sheet.getRow(rTtd3).height = 18;
+
+                const rTtd4 = barisSekarang + 4;
+                sheet.mergeCells(`B${rTtd4}:C${rTtd4}`);
+                sheet.mergeCells(`E${rTtd4}:F${rTtd4}`);
+                sheet.getCell(`B${rTtd4}`).value = `NIP. ${kepsekNip}`;
+                sheet.getCell(`E${rTtd4}`).value = `NIP. ${waliNip}`;
+                sheet.getCell(`B${rTtd4}`).font = fontTtd;
+                sheet.getCell(`E${rTtd4}`).font = fontTtd;
+                sheet.getRow(rTtd4).height = 18;
+
+                // Unduh file Excel (.xlsx)
+                const buffer = await workbook.xlsx.writeBuffer();
+                const blob = new Blob([buffer], {
+                    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `Tanda_Terima_Raport_Kelas_${kelasAktif}_SMPN3_Besuki.xlsx`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+
+                tampilkanToast(`File Excel Kelas ${kelasAktif} (siap cetak A4) berhasil diunduh!`);
             } catch (err) {
-                console.error('Gagal membuat PDF:', err);
-                tampilkanToast('Mengalihkan ke jendela cetak...');
-                cetakDokumen();
-            } finally {
-                pulihkanLogo();
-                elemenDokumen.classList.remove('pdf-export-mode');
+                console.error('Gagal export Excel terformat:', err);
+                tampilkanToast('Terjadi kendala saat membuat file Excel');
             }
         }
 
